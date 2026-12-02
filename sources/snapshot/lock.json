@@ -3,7 +3,7 @@
     "V2FLY-LICENSE": "b9d84a22870d3f21c91a4c6e410c9cc51d00902f5233ad0c84011479244bf7d2",
     "openai-voice.json": "c8aba767cc50623184dc4868004dbf6cc5cdd28d7b488a2660c04b6891bb97b3",
     "v2fly/anthropic": "59ad6a25a6d9759995777fe98f2cf30675199fad00546a0ffe027b95ec0776f0",
-    "v2fly/category-ai-!cn": "68c652a6ec62fc8d8316c255fb32f94389b084a1b886def6f9e8e631314a11bf",
+    "v2fly/category-ai-!cn": "e6a58c6d9d1f9a2c68619f5c35494d5b96b169b34bb6935248cb75822fa79637",
     "v2fly/category-ai-cn": "8d24ed526e1d1d7e67840ecfbd17d78aed7dd72f56e2b6abbd9c65930094bc6b",
     "v2fly/cursor": "eb7315056ebfb599a7dccedddcb5aa7f7723665aa800e2783fff798c1fa3724e",
     "v2fly/deepseek": "52822c92e87fadcfdc6711133f1270ee77ef030459603a46cf6fa80f75856530",
@@ -17,6 +17,6 @@
     "v2fly/xai": "4c95fc6465d5f135f5d27935e9b44f6fcc82cfaa0eb6bb4e3232c44c5c581628"
   },
   "v2fly_repository": "https://github.com/v2fly/domain-list-community",
-  "v2fly_revision": "cca061b259b3da310271813086ec11da7b38ef0d",
+  "v2fly_revision": "f3813aaebe12433cbbe0489cdc0fdec72e677aa7",
   "voice_url": "https://openai.com/chatgpt-voice.json"
 }
