@@ -1,7 +1,7 @@
 {
   "documents": {
     "anthropic-network": {
-      "document_sha256": "56f56f7e69eb6462268ec9254d2ed4eb704c3a73a89a82744cc5b3031c2d1e5c",
+      "document_sha256": "81c86580675a484970686e302cec54621fa736035a966cb7d68dc122e8cbfd98",
       "extractor": 1,
       "rules": [
         "DOMAIN,api.anthropic.com",
@@ -22,6 +22,7 @@
         "DOMAIN,formulae.brew.sh",
         "DOMAIN,github.com",
         "DOMAIN,googlesource.com",
+        "DOMAIN,hcaptcha.com",
         "DOMAIN,http-intake.logs.us5.datadoghq.com",
         "DOMAIN,mcp-proxy.anthropic.com",
         "DOMAIN,platform.claude.com",
@@ -32,7 +33,8 @@
         "DOMAIN,unpkg.com",
         "DOMAIN-SUFFIX,claudemcpcontent.com",
         "DOMAIN-SUFFIX,claudeusercontent.com",
-        "DOMAIN-SUFFIX,frame.claudeusercontent.com"
+        "DOMAIN-SUFFIX,frame.claudeusercontent.com",
+        "DOMAIN-SUFFIX,hcaptcha.com"
       ],
       "url": "https://code.claude.com/docs/en/corporate-proxy",
       "vendor": "claude"
@@ -253,52 +255,52 @@
   },
   "observations": {
     "anthropic-network": {
-      "last_success_at": "2026-12-01T22:02:44Z",
+      "last_success_at": "2026-12-02T04:02:32Z",
       "url": "https://code.claude.com/docs/en/corporate-proxy",
       "vendor": "claude"
     },
     "cursor-cloud-agent": {
-      "last_success_at": "2026-12-01T22:02:42Z",
+      "last_success_at": "2026-12-02T04:02:32Z",
       "url": "https://cursor.com/docs/cloud-agent/self-hosted/pool",
       "vendor": "cursor"
     },
     "cursor-network": {
-      "last_success_at": "2026-12-01T22:02:42Z",
+      "last_success_at": "2026-12-02T04:02:32Z",
       "url": "https://cursor.com/docs/enterprise/network-configuration",
       "vendor": "cursor"
     },
     "cursor-sign-in": {
-      "last_success_at": "2026-12-01T22:02:41Z",
+      "last_success_at": "2026-12-02T04:02:34Z",
       "url": "https://cursor.com/help/troubleshooting/sign-in-domains",
       "vendor": "cursor"
     },
     "github-copilot-network": {
-      "last_success_at": "2026-12-01T22:02:43Z",
+      "last_success_at": "2026-12-02T04:02:33Z",
       "url": "https://docs.github.com/en/copilot/reference/copilot-allowlist-reference",
       "vendor": "github-copilot"
     },
     "google-codeassist": {
-      "last_success_at": "2026-12-01T22:02:42Z",
+      "last_success_at": "2026-12-02T04:02:32Z",
       "url": "https://docs.cloud.google.com/gemini/docs/codeassist/set-up-gemini?hl=en",
       "vendor": "google-ai"
     },
     "google-generative-api": {
-      "last_success_at": "2026-12-01T22:02:42Z",
+      "last_success_at": "2026-12-02T04:02:32Z",
       "url": "https://generativelanguage.googleapis.com/$discovery/rest?version=v1beta",
       "vendor": "google-ai"
     },
     "hunyuan-regions": {
-      "last_success_at": "2026-12-01T22:02:43Z",
+      "last_success_at": "2026-12-02T04:02:35Z",
       "url": "https://cloud.tencent.com/document/product/1729/101841",
       "vendor": "tencent-ai"
     },
     "openai-network": {
-      "last_success_at": "2026-12-01T22:02:41Z",
+      "last_success_at": "2026-12-02T04:02:32Z",
       "url": "https://help.openai.com/en/articles/9247338",
       "vendor": "openai"
     },
     "spark-http": {
-      "last_success_at": "2026-12-01T22:02:44Z",
+      "last_success_at": "2026-12-02T04:02:36Z",
       "url": "https://www.xfyun.cn/doc/spark/HTTP%E8%B0%83%E7%94%A8%E6%96%87%E6%A1%A3.html",
       "vendor": "iflytek-spark"
     }
