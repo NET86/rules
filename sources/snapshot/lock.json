@@ -11,12 +11,12 @@
     "v2fly/elevenlabs": "88f3412837a17af32533013ab039b988a6c26a519d73846f728b84a19e26487f",
     "v2fly/github-copilot": "bd8f1a7a846f1111710c31b13b45262f35220a00e8dfaf4c5830dc618ec51748",
     "v2fly/google-deepmind": "fa60e3f80e1487e38c04c92973102ff481c961e620b9bb11fb8585451f5ff2db",
-    "v2fly/openai": "25d53e9af3e04d926210d6436bd791594ef4b86f2dc3c108510ac8059d76d969",
+    "v2fly/openai": "438ee0344c3fd05bd6a519495fbf4842b6421ce9b3a55ae06a5d312cb894baba",
     "v2fly/perplexity": "570581bad658566cb493207c14ebb55110750071071e089b4c40054b00af3db0",
     "v2fly/poe": "e689a8d337b64bcf760e5d8dfe03e3d29d8558063db93acba2d1d6eb9c11003a",
     "v2fly/xai": "4c95fc6465d5f135f5d27935e9b44f6fcc82cfaa0eb6bb4e3232c44c5c581628"
   },
   "v2fly_repository": "https://github.com/v2fly/domain-list-community",
-  "v2fly_revision": "f3813aaebe12433cbbe0489cdc0fdec72e677aa7",
+  "v2fly_revision": "3b638b55da25c985a89e9e00fe124030dea87eab",
   "voice_url": "https://openai.com/chatgpt-voice.json"
 }
