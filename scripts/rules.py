@@ -23,6 +23,7 @@ MAX_INCLUDE_DEPTH = 32
 MAX_SOURCE_FILES = 512
 MAX_SOURCE_BYTES = 8 * 1024 * 1024
 MAX_SOURCE_RULES = 100_000
+MAX_VOICE_PREFIXES = 1024
 PROJECT_URL = "https://github.com/NET86/rules"
 RAW_URL = "https://raw.githubusercontent.com/NET86/rules/stable"
 BUNDLE_DESCRIPTIONS = {
@@ -341,8 +342,10 @@ def voice_rules(payload):
         ):
             raise ValueError(f"Suspicious voice range: {net}")
         result.add(Rule("IP-CIDR" if net.version == 4 else "IP-CIDR6", str(net)))
-    if not 1 <= len(result) <= 512:
-        raise ValueError("Empty or unexpectedly large voice list")
+    if not result:
+        raise ValueError("Empty voice prefix list")
+    if len(result) > MAX_VOICE_PREFIXES:
+        raise ValueError(f"Voice prefix count {len(result)} exceeds the limit of {MAX_VOICE_PREFIXES}")
     return result
 
 

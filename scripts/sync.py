@@ -182,7 +182,9 @@ def fetch_voice(root: Path):
         verify_snapshot(snapshot)
         payload = (snapshot / "openai-voice.json").read_bytes()
         voice_rules(json.loads(payload))
-        print(f"WARNING: official voice fetch failed ({type(exc).__name__}); keeping verified last-good voice IPs")
+        detail = str(exc)[:200]
+        print(f"WARNING: official voice update rejected ({type(exc).__name__}: {detail!r}); "
+              "keeping verified last-good voice IPs")
         return payload, "retained-last-good"
 
 
