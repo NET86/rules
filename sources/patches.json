@@ -55,6 +55,7 @@
     },
     "openai": {
       "DOMAIN-SUFFIX,host.livekit.cloud": "Shared LiveKit namespace; ChatGPT-specific LiveKit remains covered separately",
+      "DOMAIN-SUFFIX,openaimerge.com": "https://help.openai.com/en/articles/9247338 lists the exact cdn.openaimerge.com host; the V2Fly suffix exceeds that scope",
       "DOMAIN-SUFFIX,turn.livekit.cloud": "Shared TURN namespace; do not route unrelated LiveKit tenants through the AI profile"
     }
   },

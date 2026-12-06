@@ -276,6 +276,20 @@ class RepositoryTests(unittest.TestCase):
         for host in ["openaimerge.com", "unrelated.openaimerge.com", "sub.cdn.openaimerge.com", "cdn.openaimerge.com.attacker.test"]:
             self.assertFalse(any(rule.matches(host) for rule in entries), host)
 
+    def test_upstream_openaimerge_suffix_is_excluded(self):
+        catalog = rules.read_json(rules.ROOT / "sources/catalog.json")
+        catalog["vendors"] = [vendor for vendor in catalog["vendors"] if vendor["id"] == "openai"]
+        patches = rules.read_json(rules.ROOT / "sources/patches.json")
+        patches["add"] = [entry for entry in patches["add"] if entry["vendor"] == "openai"]
+        with tempfile.TemporaryDirectory() as td:
+            data = Path(td)
+            (data / "openai").write_text("openai.com\nopenaimerge.com\n", encoding="utf-8")
+            entries = rules.collect(catalog, patches, data)
+
+        self.assertIn(("openai", "core", rules.Rule("DOMAIN-SUFFIX", "openai.com")), entries)
+        self.assertIn(("openai", "core", rules.Rule("DOMAIN", "cdn.openaimerge.com")), entries)
+        self.assertNotIn(("openai", "core", rules.Rule("DOMAIN-SUFFIX", "openaimerge.com")), entries)
+
     def test_regex_widening_is_recorded(self):
         self.assertEqual(len(self.manifest["conversion_warnings"]), 1)
         surge = self.files["rules/surge/openai.list"]
