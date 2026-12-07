@@ -31,14 +31,14 @@
     },
     "ai-daily": {
       "mihomo": {
-        "count": 696,
+        "count": 762,
         "path": "rules/mihomo/ai-daily.yaml",
-        "sha256": "c4343426311ddf8a389a23dd4f34ade49d3284f6b95b587f1bfbb621df8594bb"
+        "sha256": "867b270b181678552fb687f2e1499ead0fc1439e3dd45b3f90c0b77c33630858"
       },
       "surge": {
-        "count": 696,
+        "count": 762,
         "path": "rules/surge/ai-daily.list",
-        "sha256": "13f31029b3931af095013fe7b23ba568178cb22303ea4beeb3e7cdf113820cde"
+        "sha256": "74a273e8bee954d70670b15e3ec369e6b707b35d6b0c2860f48ce8570a7f48e7"
       }
     },
     "baidu-wenxin": {
@@ -247,14 +247,14 @@
     },
     "openai-voice-ip": {
       "mihomo": {
-        "count": 603,
+        "count": 669,
         "path": "rules/mihomo/openai-voice-ip.yaml",
-        "sha256": "f45a4364338a74ec7d68f171c8f7436bee17768c9df09e32ff1f429773b0b367"
+        "sha256": "279497170657318700197b615e217ce512aa381c9c85420c875df525a77fc1a5"
       },
       "surge": {
-        "count": 603,
+        "count": 669,
         "path": "rules/surge/openai-voice-ip.list",
-        "sha256": "458ef60be2ce44757bdb5887162e2eae8648fc54b1e94dba40fe5cea86ad74c7"
+        "sha256": "8a8e5e6f5440c434b318ca883926384a823c1e5b3b5721953b8d073886ccd190"
       }
     },
     "perplexity": {
@@ -1813,7 +1813,7 @@
   "upstream": {
     "sha256": {
       "V2FLY-LICENSE": "b9d84a22870d3f21c91a4c6e410c9cc51d00902f5233ad0c84011479244bf7d2",
-      "openai-voice.json": "3fe0aed057dcffff8461f329c252731d10369ed6ce52b7e2ace926f28b0598b5",
+      "openai-voice.json": "6998e2f2cd3e9c5bc2d5fd8d37426d304d6c09ca23295351dfb52e6fd199f32a",
       "v2fly/anthropic": "59ad6a25a6d9759995777fe98f2cf30675199fad00546a0ffe027b95ec0776f0",
       "v2fly/category-ai-!cn": "e6a58c6d9d1f9a2c68619f5c35494d5b96b169b34bb6935248cb75822fa79637",
       "v2fly/category-ai-cn": "8d24ed526e1d1d7e67840ecfbd17d78aed7dd72f56e2b6abbd9c65930094bc6b",
