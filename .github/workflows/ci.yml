@@ -47,7 +47,7 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         if: runner.os == 'Linux'
         with:
-          go-version: '1.26.8'
+          go-version: '1.26.12'
           cache-dependency-path: sources/engines.json
       - run: python scripts/build_flclash_core.py
         if: runner.os == 'Linux'

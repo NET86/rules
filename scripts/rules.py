@@ -298,15 +298,24 @@ def validate_profiles(catalog):
     expected = {"ai-daily": "global", "ai-core": "global", "ai-cn": "cn"}
     if set(profiles) != set(expected):
         raise ValueError("Catalog must define exactly ai-daily, ai-core and ai-cn profiles")
-    groups = {vendor["id"]: vendor["group"] for vendor in catalog["vendors"]}
+    groups = {}
+    for vendor in catalog["vendors"]:
+        name = vendor["id"]
+        if (not isinstance(name, str) or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name)
+                or name in groups or name in profiles or name == "openai-voice-ip"):
+            raise ValueError(f"Invalid, duplicate or reserved vendor ID: {name}")
+        if vendor["group"] not in {"global", "cn"}:
+            raise ValueError(f"Unknown vendor group: {name}")
+        groups[name] = vendor["group"]
     for name, required_group in expected.items():
         spec = profiles[name]
         members = spec.get("members", [])
         budget = spec.get("budget")
-        if not isinstance(budget, int) or budget < 1 or len(members) > budget:
-            raise ValueError(f"Profile vendor budget exceeded or invalid: {name}")
-        if not members or len(members) != len(set(members)):
+        if (not isinstance(members, list) or not members or not all(isinstance(m, str) for m in members)
+                or len(members) != len(set(members))):
             raise ValueError(f"Invalid profile membership: {name}")
+        if type(budget) is not int or budget < len(members):
+            raise ValueError(f"Profile vendor budget exceeded or invalid: {name}")
         unknown = set(members) - set(groups)
         if unknown or any(groups[vendor] != required_group for vendor in members):
             raise ValueError(f"Profile contains unknown/wrong-group vendor: {name}")
@@ -357,7 +366,8 @@ def verify_snapshot(snapshot: Path):
         path = (snapshot / relative).resolve()
         if not path.is_relative_to(snapshot.resolve()) or sha256(path.read_bytes()) != digest:
             raise ValueError(f"Snapshot integrity failure: {relative}")
-    actual = {str(p.relative_to(snapshot)).replace("\\", "/") for p in snapshot.rglob("*") if p.is_file() and p.name != "lock.json"}
+    actual = {p.relative_to(snapshot).as_posix() for p in snapshot.rglob("*")
+              if p.is_file() and p != snapshot / "lock.json"}
     if actual != set(lock["sha256"]):
         raise ValueError("Untracked or missing snapshot files")
     if lock["sha256"].get("V2FLY-LICENSE") != REVIEWED_V2FLY_LICENSE:
@@ -448,6 +458,13 @@ def reviewed_match_entries(entries, source_issues):
     return {key: sources for key, sources in entries.items() if key[2] not in quarantined}
 
 
+def attribute_quarantine(issues):
+    """Persist the exact classified rows so a fresh checkout can replay quarantine."""
+    fields = ("vendor", "entrypoint", "source", "rule", "attributes")
+    return [{field: row[field] for field in fields}
+            for row in sorted(issues, key=lambda row: tuple(row[field] for field in fields))]
+
+
 def compile_outputs(root: Path, snapshot: Path | None = None, automation_state=None):
     from automation import effective_entries, scope_problem
     snapshot = snapshot or root / "sources" / "snapshot"
@@ -461,9 +478,9 @@ def compile_outputs(root: Path, snapshot: Path | None = None, automation_state=N
     selection_issues, attribute_issues = [], []
     candidates = collect(catalog, patches, snapshot / "v2fly", review_mode=True,
                          selection_issues=selection_issues, attribute_issues=attribute_issues)
-    if attribute_issues and automation_state is None:
-        raise ValueError("Unreviewed V2Fly attributes require a reconciled and reported sync state")
     state = automation_state if automation_state is not None else read_json(root / "sources/automation-state.json")
+    if automation_state is None and state.get("attribute_quarantine", []) != attribute_quarantine(attribute_issues):
+        raise ValueError("V2Fly attribute quarantine has changed; run sync to reconcile and report it")
     entries = effective_entries(candidates, catalog, patches, state)
     matcher_entries = reviewed_match_entries(entries, attribute_issues)
     for issue in selection_issues:
@@ -553,8 +570,9 @@ def publish_files(root: Path, files):
     current = {p.relative_to(root).as_posix() for p in (root / "rules").rglob("*") if p.is_file()}
     stale = current - expected
     for relative in sorted(stale):
-        if not re.fullmatch(r"rules/(?:surge|mihomo)/[a-z0-9-]+\.(?:list|yaml)", relative):
+        if not re.fullmatch(r"rules/(?:surge/[a-z0-9-]+\.list|mihomo/[a-z0-9-]+\.yaml)", relative):
             raise ValueError(f"Unexpected stale file needs explicit review: {relative}")
+    for relative in sorted(stale):
         (root / relative).unlink()
     for relative, text in files.items():
         path = root / relative

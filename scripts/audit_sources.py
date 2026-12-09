@@ -3,7 +3,7 @@
 
 from automation import scope_problem, vendor_spec
 from rules import ROOT, Rule, forbidden_core, json_text, load_explicit_source, load_source, read_json, excluded_by_source_metadata, unreviewed_source_attributes
-from sync import fetch
+from source_http import fetch
 
 
 SUMMARY_LIMIT = 10

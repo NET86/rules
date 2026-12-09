@@ -14,6 +14,7 @@ import intake
 import release
 import rules
 import sync
+import source_http
 
 URL = 'https://help.openai.com/en/articles/9247338'
 CANONICAL = URL + '-network-recommendations-for-chatgpt-errors-on-web-and-apps'
@@ -102,7 +103,7 @@ class OfficialFetchBudgetTests(unittest.TestCase):
             def geturl(self):return 'https://raw.githubusercontent.com/NET86/rules/main/file'
         response=Response(b'body')
         opened=types.SimpleNamespace(open=lambda request, timeout: self.assertEqual(timeout,5) or response)
-        with patch.object(sync.time,'monotonic',return_value=100),patch.object(sync.urllib.request,'build_opener',return_value=opened):
+        with patch.object(source_http.time,'monotonic',return_value=100),patch.object(source_http.urllib.request,'build_opener',return_value=opened):
             self.assertEqual(sync.fetch(response.geturl(),deadline=105),b'body')
 
 
