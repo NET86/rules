@@ -1,5 +1,6 @@
 import copy
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -635,6 +636,8 @@ class ReleaseTests(unittest.TestCase):
         return manifest
 
     def setUp(self):
+        self.enterContext(patch.dict(os.environ, GIT_CONFIG_COUNT="0", GIT_CONFIG_NOSYSTEM="1",
+                                     GIT_CONFIG_GLOBAL=os.devnull))
         self.temp = tempfile.TemporaryDirectory()
         self.base = Path(self.temp.name)
         self.remote = self.base / "remote.git"

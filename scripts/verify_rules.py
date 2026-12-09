@@ -129,9 +129,7 @@ def load_contracts(root, manifest):
     return contracts
 
 
-def semantic_contract(root, manifest, parsed_bundles):
-    contracts = load_contracts(root, manifest)
-
+def semantic_contract(contracts, parsed_bundles):
     # Contracts must exercise the actual standalone vendor artifacts, not the
     # generator's provenance declaration. This keeps the semantic oracle
     # independent from the manifest state it is meant to catch.
@@ -152,14 +150,20 @@ def semantic_contract(root, manifest, parsed_bundles):
 def profile_equivalence(manifest, parsed_bundles):
     """Independently prove each aggregate is exactly its declared members/features."""
     profiles = manifest.get("profiles")
-    if not profiles:
+    if not isinstance(profiles, dict) or not profiles:
         raise ValueError("Missing required manifest profile/semantic contract")
     if set(profiles) != {"ai-daily", "ai-core", "ai-cn"}:
         raise ValueError("Unexpected profile set")
     features = manifest.get("profile_features", {})
+    if features != {"ai-daily": ["openai-voice-ip"]}:
+        raise ValueError("Unexpected profile features")
+    vendors = set(parsed_bundles) - set(profiles) - {"openai-voice-ip"}
     for profile, spec in profiles.items():
-        members = spec.get("members", [])
-        if profile not in parsed_bundles or not members:
+        members = spec.get("members") if isinstance(spec, dict) else None
+        if (profile not in parsed_bundles or not isinstance(members, list) or not members
+                or not all(isinstance(name, str) and name in vendors for name in members)
+                or len(members) != len(set(members)) or type(spec.get("budget")) is not int
+                or spec["budget"] < len(members)):
             raise ValueError(f"Invalid profile declaration: {profile}")
         additions = features.get(profile, [])
         for target in ("surge", "mihomo"):
@@ -173,7 +177,25 @@ def profile_equivalence(manifest, parsed_bundles):
                 missing = sorted(expected - actual)[:5]
                 extra = sorted(actual - expected)[:5]
                 raise ValueError(f"Profile composition mismatch: {profile}/{target}; missing={missing}; extra={extra}")
+    core = set(profiles["ai-core"]["members"])
+    cn = set(profiles["ai-cn"]["members"])
+    if core & cn or core | cn != vendors or not set(profiles["ai-daily"]["members"]).issubset(core):
+        raise ValueError("Invalid vendor coverage across profiles")
     return "PASS"
+
+
+def artifact_specs(name, targets):
+    extensions = {"surge": "list", "mihomo": "yaml"}
+    if (not isinstance(name, str) or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name)
+            or not isinstance(targets, dict) or set(targets) != set(extensions)):
+        raise ValueError(f"Invalid artifact name or formats: {name}")
+    for target, extension in extensions.items():
+        spec = targets[target]
+        if (not isinstance(spec, dict) or spec.get("path") != f"rules/{target}/{name}.{extension}"
+                or not isinstance(spec.get("sha256"), str) or not re.fullmatch(r"[a-f0-9]{64}", spec["sha256"])
+                or type(spec.get("count")) is not int or spec["count"] < 1):
+            raise ValueError(f"Invalid artifact declaration: {name}/{target}")
+        yield target, spec
 
 
 def verify(root, surge_cli=None):
@@ -182,7 +204,7 @@ def verify(root, surge_cli=None):
     parsed_bundles = {}
     for name, targets in manifest["bundles"].items():
         values = {}
-        for target, spec in targets.items():
+        for target, spec in artifact_specs(name, targets):
             path = (root / spec["path"]).resolve()
             if not path.is_relative_to((root / "rules").resolve()):
                 raise ValueError("Artifact path escapes rules directory")
@@ -214,7 +236,8 @@ def verify(root, surge_cli=None):
                 subprocess.run([str(surge_cli), "--check", str(config)], check=True, timeout=30, capture_output=True)
 
     composition = profile_equivalence(manifest, parsed_bundles)
-    semantic = semantic_contract(root, manifest, parsed_bundles)
+    contracts = load_contracts(root, manifest)
+    semantic = semantic_contract(contracts, parsed_bundles)
     return {
         "result": "PASS",
         "artifact_count": checked,
@@ -222,7 +245,7 @@ def verify(root, surge_cli=None):
         "semantic_contract": semantic,
         "semantic_case_count": sum(
             len(contract[field])
-            for name, group in load_contracts(root, manifest).items() if name in {"vendors", "profiles"}
+            for name, group in contracts.items() if name in {"vendors", "profiles"}
             for contract in group.values() for field in ("must_match", "must_not_match")
         ),
         "surge_native": "PASS" if surge_cli else "NOT_RUN",

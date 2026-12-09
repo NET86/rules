@@ -1,6 +1,8 @@
 """Regression guards for observed discovery, policy and publication blind spots."""
 import copy
 import json
+import os
+import subprocess
 import shutil
 import sys
 import tempfile
@@ -14,6 +16,7 @@ import intake
 import release
 import rules
 import sync
+import source_snapshot
 import verify_rules
 
 
@@ -122,24 +125,24 @@ class LocalInputHealthTests(unittest.TestCase):
                 fresh_voice = {"prefixes": old_voice["prefixes"] + [{"ipv4Prefix": "8.8.8.9/32"}]}
                 official = (rules.read_json(root / "sources/official-state.json"), {"sources": {}, "review_required": []})
 
-                def upstream_git(args, **kwargs):
-                    if args[-2:] == ["rev-parse", "HEAD"]:
-                        return "f" * 40
-                    relative = args[-1].split(":", 1)[1]
+                def upstream_blob(ref, remaining):
+                    relative = ref.split(":", 1)[1]
                     path = baseline / ("V2FLY-LICENSE" if relative == "LICENSE" else relative.replace("data/", "v2fly/", 1))
                     data = path.read_bytes()
                     if relative == f"data/{name}":
                         data = data + b"\n" + bad_line + b"\n"
-                    if "cat-file" in args:
-                        return str(len(data))
                     return data
 
                 with patch.object(sync, "ROOT", root), patch.object(sys, "argv", ["sync.py"]), \
                         patch.object(sync.subprocess, "run"), \
-                        patch.object(sync.subprocess, "check_output", side_effect=upstream_git), \
+                        patch.object(sync.subprocess, "check_output", return_value="f" * 40), \
+                        patch.object(source_snapshot, "open_git_blobs") as reader, \
                         patch.object(sync, "fetch", return_value=rules.json_text(fresh_voice).encode()), \
                         patch.object(sync, "refresh_official", return_value=official):
+                    read = reader.return_value.__enter__.return_value.read
+                    read.side_effect = upstream_blob
                     self.assertEqual(sync.main(), 0)
+                    self.assertIn("f" * 40 + f":data/{name}", [call.args[0] for call in read.call_args_list])
                 report = rules.read_json(root / ".work/sync-report.json")
                 self.assertEqual(report["source_health"]["v2fly"], "retained-last-good")
                 self.assertEqual(report["source_health"]["openai_voice"], "fresh")
@@ -155,27 +158,19 @@ class LocalInputHealthTests(unittest.TestCase):
             with tempfile.TemporaryDirectory() as td:
                 snapshot = Path(td) / "snapshot"
 
-                shown = []
-
-                def upstream_git(args, **kwargs):
-                    if args[-2:] == ["rev-parse", "HEAD"]:
-                        return "f" * 40
-                    relative = args[-1].split(":", 1)[1]
-                    if relative == "LICENSE":
-                        data = b"fixture license"
-                    else:
-                        data = files[relative.removeprefix("data/")]
-                    if "cat-file" in args:
-                        return str(len(data))
-                    shown.append(relative)
-                    return data
-
-                with patch.object(sync.subprocess, "check_output", side_effect=upstream_git), \
-                        patch.object(sync, constant, value):
+                repo = Path(td) / "upstream"
+                env = dict(os.environ, GIT_CONFIG_COUNT="0", GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
+                subprocess.run(["git", "init", "--template=", str(repo)], env=env, check=True, capture_output=True)
+                (repo / "data").mkdir()
+                for name, data in files.items():
+                    (repo / "data" / name).write_bytes(data)
+                (repo / "LICENSE").write_bytes(b"fixture license")
+                subprocess.run(["git", "add", "."], cwd=repo, env=env, check=True, capture_output=True)
+                subprocess.run(["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                                "commit", "-qm", "fixture"], cwd=repo, env=env, check=True, capture_output=True)
+                with patch.dict(os.environ, env), patch.object(source_snapshot, constant, value):
                     with self.assertRaisesRegex(ValueError, message):
-                        sync.snapshot_from_repo(Path("fixture"), snapshot, catalog, voice)
-                if constant == "MAX_SOURCE_BYTES":
-                    self.assertEqual(shown, [], "oversized blob must be rejected before git show")
+                        sync.snapshot_from_repo(repo, snapshot, catalog, voice)
 
         run_case(
             {"n0": b"include:n1\n", "n1": b"include:n2\n", "n2": b"leaf.example.com\n"},

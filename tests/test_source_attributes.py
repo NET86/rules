@@ -232,6 +232,13 @@ class SyncIntegrationTests(unittest.TestCase):
             self.assertEqual(report["source_health"]["v2fly"], "reviewed-local-input")
             state = rules.read_json(root / "sources/automation-state.json")
             manifest = rules.read_json(root / "rules/manifest.json")
+            # CI and publication rebuild in a separate process from persisted inputs.
+            for relative, text in rules.compile_outputs(root).items():
+                self.assertEqual((root / relative).read_bytes(), text.encode(), relative)
+            modified = dict(state, attribute_quarantine=[])
+            (root / "sources/automation-state.json").write_text(rules.json_text(modified), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "quarantine"):
+                rules.compile_outputs(root)
             self.assertTrue(any(r["vendor"] == "github-copilot" and
                                 r["rule"] == old_rule for r in state["retained"]))
             self.assertTrue(any(r["vendor"] == "github-copilot" and
