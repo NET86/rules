@@ -351,10 +351,10 @@ def voice_rules(payload):
         ):
             raise ValueError(f"Suspicious voice range: {net}")
         result.add(Rule("IP-CIDR" if net.version == 4 else "IP-CIDR6", str(net)))
+        if len(result) > MAX_VOICE_PREFIXES:
+            raise ValueError(f"Voice prefix count {len(result)} exceeds the limit of {MAX_VOICE_PREFIXES}")
     if not result:
         raise ValueError("Empty voice prefix list")
-    if len(result) > MAX_VOICE_PREFIXES:
-        raise ValueError(f"Voice prefix count {len(result)} exceeds the limit of {MAX_VOICE_PREFIXES}")
     return result
 
 

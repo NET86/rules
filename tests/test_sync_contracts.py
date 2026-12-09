@@ -1,8 +1,10 @@
 import copy
 import http.client
 import io
+import ipaddress
 import json
 from pathlib import Path
+import random
 import runpy
 import shutil
 import sys
@@ -20,6 +22,17 @@ import verify_rules
 
 
 class SyncContractTests(unittest.TestCase):
+    def test_voice_intersection_agrees_with_individual_address_counts(self):
+        rng = random.Random(86)
+        for base in ("8.8.8.0", "2606:4700::"):
+            first = ipaddress.ip_address(base)
+            for _ in range(32):
+                old, new = ({first + offset for offset in range(96) if rng.randrange(3)}
+                            for _ in range(2))
+                previous, current = (list(ipaddress.collapse_addresses(group)) for group in (old, new))
+                self.assertEqual(sync.retained_addresses(previous, current), len(old & new))
+                self.assertEqual(sync.retained_addresses(current, previous), len(old & new))
+
     def test_script_entry_uses_official_transport_with_diagnostics(self):
         cli = runpy.run_path(str(rules.ROOT / "scripts/sync.py"))
         url = "https://help.openai.com/en/articles/9247338"

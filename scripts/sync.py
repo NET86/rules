@@ -32,6 +32,21 @@ from rules import (
     verify_snapshot,
 )
 
+def retained_addresses(previous, current):
+    """Count shared addresses in two sorted, disjoint unions of one IP family."""
+    total = left = right = 0
+    while left < len(previous) and right < len(current):
+        old, new = previous[left], current[right]
+        old_end, new_end = int(old.broadcast_address), int(new.broadcast_address)
+        start = max(int(old.network_address), int(new.network_address))
+        total += max(0, min(old_end, new_end) - start + 1)
+        if old_end <= new_end:
+            left += 1
+        if new_end <= old_end:
+            right += 1
+    return total
+
+
 def voice_change_problem(before, after):
     """Flag large semantic changes, allowing small updates and CIDR consolidation."""
     old = [ipaddress.ip_network(rule.value) for rule in voice_rules(before)]
@@ -46,11 +61,7 @@ def voice_change_problem(before, after):
         new_size = sum(net.num_addresses for net in new_family)
         if new_size > old_size * 4:
             return f"Voice IPv{version} address coverage expanded from {old_size} to {new_size}"
-        # Overlapping CIDRs are nested; each disjoint pair contributes its smaller
-        # range exactly once. Replacement addresses cannot mask loss of old ones.
-        retained_size = sum(min(previous.num_addresses, current.num_addresses)
-                            for previous in old_family for current in new_family
-                            if previous.overlaps(current))
+        retained_size = retained_addresses(old_family, new_family)
         if retained_size * 2 < old_size:
             return f"Voice IPv{version} retained address coverage shrank from {old_size} to {retained_size}"
     return None
