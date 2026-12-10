@@ -176,6 +176,19 @@ class AuditTests(unittest.TestCase):
         self.assertEqual(summary["excluded_by_policy_count"], 1)
         self.assertEqual(len(self.existing), 1)
 
+    def test_reviewed_exclusion_applies_only_to_the_exact_rule_in_one_section(self):
+        source = dict(self.source, sections=["Google", "Cursor"],
+                      ignore_rules_by_section={"Google": ["DOMAIN,sandbox.example.net"]})
+        pending, summary = audit_sources.analyze(source, "\n".join([
+            "# >> Google", "DOMAIN,sandbox.example.net", "DOMAIN-SUFFIX,sandbox.example.net",
+            "DOMAIN,new.example.net", "# >> Cursor", "DOMAIN,sandbox.example.net",
+        ]), {})
+        self.assertEqual(summary["excluded_by_policy_count"], 1)
+        self.assertEqual({(r["section"], r["rule"]) for r in pending}, {
+            ("Google", "DOMAIN-SUFFIX,sandbox.example.net"), ("Google", "DOMAIN,new.example.net"),
+            ("Cursor", "DOMAIN,sandbox.example.net"),
+        })
+
     def test_section_allowlist_ignores_out_of_scope_products(self):
         source = dict(self.source, sections=["Keep"])
         pending, summary = audit_sources.analyze(

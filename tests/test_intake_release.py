@@ -378,6 +378,14 @@ class IntakeTests(unittest.TestCase):
 
     def test_shared_official_dependency_is_excluded_from_gap_report(self):
         policy = rules.read_json(rules.ROOT / "sources/intake-policy.json")
+        for line in ("DOMAIN,cdn.plot.ly", "DOMAIN,hcaptcha.com", "DOMAIN-SUFFIX,hcaptcha.com"):
+            self.assertIsNotNone(intake.official_policy_reason(policy, rules.Rule.from_text(line)))
+        for host in ("grok.com", "project.plot.ly", "tenant.hcaptcha.com"):
+            self.assertIsNone(intake.official_policy_reason(policy, rules.Rule("DOMAIN", host)))
+        dropped = rules.read_json(rules.ROOT / "sources/patches.json")["drop"]
+        self.assertIn("DOMAIN,grok.com", dropped["cursor"])
+        self.assertNotIn("DOMAIN,auth.grok.com", dropped["cursor"])
+        self.assertNotIn("DOMAIN,grok.com", dropped.get("grok", {}))
         self.assertIsNotNone(intake.official_policy_reason(
             policy, rules.Rule("DOMAIN", "storage.googleapis.com")
         ))

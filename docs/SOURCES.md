@@ -20,7 +20,13 @@ Google 范围为 Gemini、AI Studio、NotebookLM。GitHub Copilot 解析官方�
 
 Cursor 登录使用 `accounts.spacexsi.com` 和登录指南列出的三个认证主机，均按精确域名匹配。网络文档仍列出过渡用的 `accounts.x.ai`，规则已撤销此前的 `accounts.spacex.ai`。桌面端同步技能和代理文件使用官方列出的两个精确 S3 桶地址。[Cursor 登录指南](https://cursor.com/help/troubleshooting/sign-in-domains#minimum-hosts) · [Cursor 网络配置](https://cursor.com/docs/enterprise/network-configuration)
 
-Google 混合来源只选 AI Studio、NotebookLM 区段的三条具体规则，保留上游 `full:` 与后缀匹配差异。OpenAI 官方资料若暂时不可验证，仍保留可信旧数据和待审异常。
+Qwen 的 `qwen.ai`、`qwenlm.ai` 从 V2Fly 的 `category-ai-!cn` 显式选取，其余五项继续从 `category-ai-cn` 选取。两个域名仍属于本项目的 Qwen 和 `ai-cn` 订阅。新分类文件中，`# Qwen` 标题后的第一个空行标志着该产品清单结束。[上游迁移记录](https://github.com/v2fly/domain-list-community/pull/4422)
+
+Cursor 的独立订阅沿用精确认证主机，`grok.com` 根域由 Grok 订阅覆盖。Claude 文档列出的 `hcaptcha.com` 及其通配符用于共享登录验证，`cdn.plot.ly` 用于加载图表库。这些依赖按共享服务策略排除，使用独立防火墙白名单时仍应按官方文档配置。[Cursor 登录主机](https://cursor.com/help/troubleshooting/sign-in-domains#minimum-hosts) · [Claude 网络配置](https://code.claude.com/docs/en/network-config)
+
+Google 混合来源只选 AI Studio、NotebookLM 区段的三条具体规则，保留上游 `full:` 与后缀匹配差异。补缺检查在 Sukka 的 Google 区段排除 `aicode.googleapis.com` 和 `daily-cloudcode-pa.sandbox.googleapis.com` 两条精确规则，分别对应代码辅助和 Antigravity 沙箱。这项决定仅适用于该来源、该区段和该匹配类型。[Google Cloud 服务说明](https://docs.cloud.google.com/docs/security/compliance/deploy-antigravity-us-public-sector) · [Google 开发者论坛的端点说明](https://discuss.ai.google.dev/t/antigravity-2-26-0-macos-sign-in-fails-loadcodeassist-socket-is-not-connected/195017)
+
+OpenAI 官方资料若暂时不可验证，仍保留可信旧数据和待审异常。
 
 官方提取仅接受完整主机名及前导 `*.` / `.`；局部通配符不能截成父域。
 
