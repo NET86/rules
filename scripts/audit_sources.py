@@ -2,7 +2,9 @@
 """Read-only secondary radar: report uncovered narrow domains, never mutate production."""
 
 from automation import scope_problem, vendor_spec
-from rules import ROOT, Rule, forbidden_core, json_text, load_explicit_source, load_source, read_json, excluded_by_source_metadata, unreviewed_source_attributes
+from rules import (ROOT, Rule, forbidden_core, json_text, load_explicit_source, load_source, read_json,
+                   excluded_by_source_metadata, unreviewed_source_attributes, selection_authorized,
+                   selection_files, selection_key)
 from source_http import fetch
 
 
@@ -142,7 +144,8 @@ def v2fly_evidence(candidate, vendor, catalog, data):
                 if relation:
                     matches.append({"entrypoint": entrypoint, "source": origin, "rule": rule.text, "relation": relation,
                                     **({"attributes": sorted(_attrs)} if _attrs else {})})
-        for entrypoint in sorted(spec.get("select", {})):
+        files = {path for name in spec.get("select", {}) for path in selection_files(catalog, name)}
+        for entrypoint in sorted(files):
             for rule, _attrs, origin in load_explicit_source(data, entrypoint):
                 relation = rule_relation(candidate, rule)
                 if relation:
@@ -181,7 +184,7 @@ def product_scope(candidate, vendor, catalog, v2fly):
         return {"status": "unmapped", "basis": None}
     if spec.get("select"):
         selected = {value for values in spec["select"].values() for value in values}
-        if candidate.value in selected:
+        if selection_key(catalog, candidate) in selected:
             return {"status": "in-scope", "basis": "explicit-select"}
         if v2fly.get("present"):
             return {"status": "outside-explicit-select", "basis": "upstream-category-only"}
@@ -203,7 +206,7 @@ def evidence_origins(candidate, vendor, catalog, v2fly):
         entrypoint, origin = match["entrypoint"], match["source"]
         if entrypoint in spec.get("sources", []) and origin == entrypoint:
             origins.add(f"v2fly:data/{origin}")
-        elif entrypoint in spec.get("select", {}) and origin == entrypoint and candidate.value in spec["select"][entrypoint]:
+        elif origin == entrypoint and selection_authorized(catalog, spec, origin, candidate):
             origins.add(f"v2fly:data/{origin} (selected explicit rule)")
     return origins
 

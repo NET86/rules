@@ -237,6 +237,35 @@ class SyncIntegrationTests(unittest.TestCase):
             self.assertEqual(sync.main(), 0)
         return rules.read_json(self.root / ".work/sync-report.json")
 
+    def test_reviewed_group_migration_preserves_type_origin_and_product_scope(self):
+        catalog = rules.read_json(self.sources / "catalog.json")
+        catalog.update(schema=2, selection_source_groups={"paired": ["mixed-cn", "mixed-other"]})
+        catalog["vendors"][1]["select"] = {"paired": ["DOMAIN-SUFFIX,qwen.example.net", "DOMAIN,other.example.net"]}
+        self.write_input("catalog", catalog)
+        self.write_input("watch", {"primary_sections": [{"vendor": "qwen", "source": "paired",
+                         "sections": ["Old", "New"], "alternative_headings": True, "stop_at_blank": True}]})
+        dedicated = "full:old.example.net\n"
+        first = self.sync_revision(dedicated, "# Old\nqwen.example.net\n", "full:other.example.net\n")
+        self.assertEqual(first["review_required"], [])
+        self.assertEqual(first["selection_radar"], [])
+        artifact = self.root / "rules/mihomo/qwen.yaml"
+        original = artifact.read_bytes()
+        moved = "# New\nqwen.example.net\n\nunrelated.example.net\n"
+        second = self.sync_revision(dedicated, "# moved\n", "full:other.example.net\n" + moved)
+        self.assertEqual(second["review_required"], [])
+        self.assertEqual(second["selection_radar"], [])
+        self.assertEqual(second["retained_count"], 0)
+        self.assertEqual(original, artifact.read_bytes())
+        provenance = rules.read_json(self.root / "rules/manifest.json")["provenance"]
+        qwen = next(row for row in provenance if row["rule"] == "DOMAIN-SUFFIX,qwen.example.net")
+        self.assertEqual(qwen["sources"], ["v2fly:data/mixed-other (selected explicit rule)"])
+        third = self.sync_revision(dedicated, "# moved\n", "other.example.net\n" + moved)
+        self.assertIn("selected-upstream-domain-disappeared-or-moved", {r["reason"] for r in third["review_required"]})
+        self.assertEqual(third["retained_count"], 1)
+        self.assertEqual(original, artifact.read_bytes())
+        with self.assertRaisesRegex(ValueError, "typed rules"):
+            rules.selection_files(dict(catalog, schema=1), "paired")
+
     def test_real_sync_replays_quarantine_alongside_an_independent_source_move(self):
         baseline = self.sync_revision("full:old.example.net\n", "qwen.example.net\n", "other.example.net\n")
         self.assertEqual(baseline["review_required"], [])

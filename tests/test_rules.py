@@ -235,11 +235,11 @@ class VoiceTests(unittest.TestCase):
         self.assertIn(rules.Rule("IP-CIDR6", "2606:4700::/48"), result)
 
     def test_voice_prefix_budget_accepts_current_feed_size(self):
-        prefixes = [{"ipv4Prefix": f"8.8.{index // 256}.{index % 256}/32"} for index in range(1025)]
-        for count in (603, 1024):
+        prefixes = [{"ipv4Prefix": f"8.8.{index // 256}.{index % 256}/32"} for index in range(rules.MAX_VOICE_PREFIXES + 1)]
+        for count in (603, 1024, 1025, rules.MAX_VOICE_PREFIXES):
             with self.subTest(count=count):
                 self.assertEqual(len(rules.voice_rules({"prefixes": prefixes[:count]})), count)
-        with self.assertRaisesRegex(ValueError, "1025.*1024"):
+        with self.assertRaisesRegex(ValueError, "4097.*4096"):
             rules.voice_rules({"prefixes": prefixes})
 
     def test_empty_invalid_private_or_overbroad_rejected(self):

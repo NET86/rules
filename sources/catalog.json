@@ -1,5 +1,8 @@
 {
-  "schema": 1,
+  "schema": 2,
+  "selection_source_groups": {
+    "ai-categories": ["category-ai-cn", "category-ai-!cn"]
+  },
   "profiles": {
     "ai-daily": {
       "budget": 7,
@@ -53,31 +56,31 @@
       "group": "global",
       "select": {
         "google-deepmind": [
-          "geller-pa.googleapis.com",
-          "generativelanguage.googleapis.com",
-          "proactivebackend-pa.googleapis.com",
-          "robinfrontend-pa.googleapis.com",
-          "ai.google.dev",
-          "alkalicore-pa.clients6.google.com",
-          "alkalimakersuite-pa.clients6.google.com",
-          "webchannel-alkalimakersuite-pa.clients6.google.com",
-          "generativeai.google",
-          "makersuite.google.com",
-          "ai.studio",
-          "aistudio.google.com",
-          "bard.google.com",
-          "gemini.google",
-          "gemini.google.com",
-          "gemini.gstatic.com",
-          "geminiweb-pa.clients.google.com",
-          "geminiweb-pa.clients6.google.com",
-          "notebooklm-pa.googleapis.com",
-          "notebooklm.googleapis.com",
-          "labstailwind.pa.googleapis.com",
-          "notebook.google",
-          "notebook.google.com",
-          "notebooklm.google",
-          "notebooklm.google.com"
+          "DOMAIN-SUFFIX,geller-pa.googleapis.com",
+          "DOMAIN-SUFFIX,generativelanguage.googleapis.com",
+          "DOMAIN-SUFFIX,proactivebackend-pa.googleapis.com",
+          "DOMAIN-SUFFIX,robinfrontend-pa.googleapis.com",
+          "DOMAIN,ai.google.dev",
+          "DOMAIN,alkalicore-pa.clients6.google.com",
+          "DOMAIN,alkalimakersuite-pa.clients6.google.com",
+          "DOMAIN,webchannel-alkalimakersuite-pa.clients6.google.com",
+          "DOMAIN-SUFFIX,generativeai.google",
+          "DOMAIN-SUFFIX,makersuite.google.com",
+          "DOMAIN-SUFFIX,ai.studio",
+          "DOMAIN-SUFFIX,aistudio.google.com",
+          "DOMAIN-SUFFIX,bard.google.com",
+          "DOMAIN-SUFFIX,gemini.google",
+          "DOMAIN-SUFFIX,gemini.google.com",
+          "DOMAIN-SUFFIX,gemini.gstatic.com",
+          "DOMAIN,geminiweb-pa.clients.google.com",
+          "DOMAIN,geminiweb-pa.clients6.google.com",
+          "DOMAIN,notebooklm-pa.googleapis.com",
+          "DOMAIN,notebooklm.googleapis.com",
+          "DOMAIN-SUFFIX,labstailwind.pa.googleapis.com",
+          "DOMAIN-SUFFIX,notebook.google",
+          "DOMAIN-SUFFIX,notebook.google.com",
+          "DOMAIN-SUFFIX,notebooklm.google",
+          "DOMAIN-SUFFIX,notebooklm.google.com"
         ]
       }
     },
@@ -86,11 +89,11 @@
       "name": "Microsoft Copilot",
       "group": "global",
       "select": {
-        "category-ai-!cn": [
-          "copilot-stg.com",
-          "copilot.cloud.microsoft",
-          "copilot.com",
-          "copilot.microsoft.com"
+        "ai-categories": [
+          "DOMAIN-SUFFIX,copilot-stg.com",
+          "DOMAIN-SUFFIX,copilot.cloud.microsoft",
+          "DOMAIN-SUFFIX,copilot.com",
+          "DOMAIN-SUFFIX,copilot.microsoft.com"
         ]
       }
     },
@@ -123,8 +126,8 @@
       "name": "Mistral AI",
       "group": "global",
       "select": {
-        "category-ai-!cn": [
-          "mistral.ai"
+        "ai-categories": [
+          "DOMAIN-SUFFIX,mistral.ai"
         ]
       }
     },
@@ -141,8 +144,8 @@
       "name": "Midjourney",
       "group": "global",
       "select": {
-        "category-ai-!cn": [
-          "midjourney.com"
+        "ai-categories": [
+          "DOMAIN-SUFFIX,midjourney.com"
         ]
       }
     },
@@ -169,16 +172,14 @@
       "name": "通义千问 / Qwen",
       "group": "cn",
       "select": {
-        "category-ai-cn": [
-          "qianwen.aliyun.com",
-          "qianwen.com",
-          "qianwenai.com",
-          "tongyi.aliyun.com",
-          "tongyi.com"
-        ],
-        "category-ai-!cn": [
-          "qwen.ai",
-          "qwenlm.ai"
+        "ai-categories": [
+          "DOMAIN-SUFFIX,qianwen.aliyun.com",
+          "DOMAIN-SUFFIX,qianwen.com",
+          "DOMAIN-SUFFIX,qianwenai.com",
+          "DOMAIN-SUFFIX,tongyi.aliyun.com",
+          "DOMAIN-SUFFIX,tongyi.com",
+          "DOMAIN-SUFFIX,qwen.ai",
+          "DOMAIN-SUFFIX,qwenlm.ai"
         ]
       }
     },
@@ -187,13 +188,11 @@
       "name": "Kimi / 月之暗面",
       "group": "cn",
       "select": {
-        "category-ai-cn": [
-          "kimi.com",
-          "moonshot.cn"
-        ],
-        "category-ai-!cn": [
-          "kimi.ai",
-          "moonshot.ai"
+        "ai-categories": [
+          "DOMAIN-SUFFIX,kimi.com",
+          "DOMAIN-SUFFIX,moonshot.cn",
+          "DOMAIN-SUFFIX,kimi.ai",
+          "DOMAIN-SUFFIX,moonshot.ai"
         ]
       }
     },
@@ -203,10 +202,10 @@
       "group": "cn",
       "select": {
         "doubao": [
-          "doubao.com",
-          "doubaocdn.com",
-          "coze.cn",
-          "cozecdn.com"
+          "DOMAIN-SUFFIX,doubao.com",
+          "DOMAIN-SUFFIX,doubaocdn.com",
+          "DOMAIN-SUFFIX,coze.cn",
+          "DOMAIN-SUFFIX,cozecdn.com"
         ]
       }
     },
@@ -215,12 +214,12 @@
       "name": "智谱 / GLM",
       "group": "cn",
       "select": {
-        "category-ai-cn": [
-          "bigmodel.cn",
-          "chatglm.cn",
-          "z.ai",
-          "zhipuai.cn",
-          "zhipucn.com"
+        "ai-categories": [
+          "DOMAIN-SUFFIX,bigmodel.cn",
+          "DOMAIN-SUFFIX,chatglm.cn",
+          "DOMAIN-SUFFIX,z.ai",
+          "DOMAIN-SUFFIX,zhipuai.cn",
+          "DOMAIN-SUFFIX,zhipucn.com"
         ]
       }
     },
@@ -229,13 +228,11 @@
       "name": "MiniMax / 海螺",
       "group": "cn",
       "select": {
-        "category-ai-cn": [
-          "hailuoai.com",
-          "minimaxi.com",
-          "xingyeai.com"
-        ],
-        "category-ai-!cn": [
-          "minimax.io"
+        "ai-categories": [
+          "DOMAIN-SUFFIX,hailuoai.com",
+          "DOMAIN-SUFFIX,minimaxi.com",
+          "DOMAIN-SUFFIX,xingyeai.com",
+          "DOMAIN-SUFFIX,minimax.io"
         ]
       }
     },
@@ -244,10 +241,10 @@
       "name": "可灵 AI",
       "group": "cn",
       "select": {
-        "category-ai-cn": [
-          "kechuangai.com",
-          "kling-ai.com",
-          "klingai.com"
+        "ai-categories": [
+          "DOMAIN-SUFFIX,kechuangai.com",
+          "DOMAIN-SUFFIX,kling-ai.com",
+          "DOMAIN-SUFFIX,klingai.com"
         ]
       }
     },
@@ -256,8 +253,8 @@
       "name": "文心一言 / 文小言",
       "group": "cn",
       "select": {
-        "category-ai-cn": [
-          "yiyan.baidu.com"
+        "ai-categories": [
+          "DOMAIN-SUFFIX,yiyan.baidu.com"
         ]
       }
     },
@@ -266,9 +263,9 @@
       "name": "腾讯元宝 / 混元",
       "group": "cn",
       "select": {
-        "category-ai-cn": [
-          "hunyuan.tencent.com",
-          "yuanbao.tencent.com"
+        "ai-categories": [
+          "DOMAIN-SUFFIX,hunyuan.tencent.com",
+          "DOMAIN-SUFFIX,yuanbao.tencent.com"
         ]
       }
     },
@@ -277,8 +274,8 @@
       "name": "讯飞星火",
       "group": "cn",
       "select": {
-        "category-ai-cn": [
-          "xinghuo.xfyun.cn"
+        "ai-categories": [
+          "DOMAIN-SUFFIX,xinghuo.xfyun.cn"
         ]
       }
     }

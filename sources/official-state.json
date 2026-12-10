@@ -2,6 +2,7 @@
   "documents": {
     "anthropic-network": {
       "document_sha256": "6679baa155226bccaa1db51125cac110960aa979501efec50b587c218d1bc0a8",
+      "extraction_scope": "3ad273b8f572226a152a2f8057af0398e71d76b7b26c937664d01d163943b317",
       "extractor": 1,
       "rules": [
         "DOMAIN,api.anthropic.com",
@@ -42,7 +43,8 @@
       "vendor": "claude"
     },
     "cursor-cloud-agent": {
-      "document_sha256": "a852d875620bb844fe838e0ee2f9096fc1ef4e18487d0b4a72d31f4a09dc81d2",
+      "document_sha256": "c4b30863d80b783bce8c008025e26b133192f300bb9b8fec05c16199e8181c2b",
+      "extraction_scope": "dfd038e791e3ac9902585ecb6dc65f1099940ea236072bf207d1e21ee3b92c4a",
       "extractor": 1,
       "rules": [
         "DOMAIN,agent-stores.s3.us-east-1.amazonaws.com",
@@ -59,6 +61,7 @@
     },
     "cursor-network": {
       "document_sha256": "430b998e2bbb3e5f75fa52e69346dd320948e4f7ccc017faf6beb368bcc40755",
+      "extraction_scope": "5e3e1f24fdb052170ea8f9159f433e29bf6f3d831c93ebafda961c60f796ff2c",
       "extractor": 1,
       "rules": [
         "DOMAIN,accounts.spacexsi.com",
@@ -104,6 +107,7 @@
     },
     "cursor-sign-in": {
       "document_sha256": "f5ea3fb5cb93d3f7f192eb936f04e2f8c8ac67ce25c152225f5e78498fea4ccc",
+      "extraction_scope": "6f7e409c5b35fe3398de11ce54c2340245c628ddb4ce6a4987503d82e039ba11",
       "extractor": 1,
       "rules": [
         "DOMAIN,accounts.spacexsi.com",
@@ -118,6 +122,7 @@
     },
     "github-copilot-network": {
       "document_sha256": "cc28888924005e70e78a83099dd496dcc493f0b9f4aa894e1e5a604b65d061c8",
+      "extraction_scope": "ce2919ca53aa24798d44e4f5843edcdcb13a6c99017004bf787b132b867dbff3",
       "extractor": 1,
       "rules": [
         "DOMAIN,api.github.com",
@@ -150,6 +155,7 @@
     },
     "google-codeassist": {
       "document_sha256": "05bef62065739a3c05ee27c5048d5e4b7f3227d871c02553db2573ebc27f7219",
+      "extraction_scope": "cd44863eca7d5fdb69f2ffdf358005f88fcd8782c76e1c2e46f5efebe9358825",
       "extractor": 1,
       "rules": [
         "DOMAIN,apihub.googleapis.com",
@@ -169,6 +175,7 @@
     },
     "google-generative-api": {
       "document_sha256": "c5ad1e1f3d74c8535b32749ee131d22336e6f20e9938ed5d83ea17af012d959f",
+      "extraction_scope": "49359f14dfab933661302ce84860aecca9dfa0dc16b147c38d655a9122dedbf2",
       "extractor": 1,
       "rules": [
         "DOMAIN,generativelanguage.googleapis.com",
@@ -179,6 +186,7 @@
     },
     "hunyuan-regions": {
       "document_sha256": "b6f27eb37d4f3a45db58b00a93e3fdd6fe7088953bb9096670cec79b5ace391b",
+      "extraction_scope": "b7bace96116d7b6ea79e054c025797afcc25b7d6b067c77c3a6daebbf082798e",
       "extractor": 1,
       "rules": [
         "DOMAIN,hunyuan.ap-bangkok.tencentcloudapi.com",
@@ -206,6 +214,7 @@
     },
     "openai-network": {
       "document_sha256": "f2cd6617de5ec2d79b94f6c231e8f2e97c0589cdd5e43b1672a310b01415d488",
+      "extraction_scope": "05a0fd8a6c22efdfdb2125d81c384ec92cdfe742f76a20ec0d3353e7272f525d",
       "extractor": 1,
       "rules": [
         "DOMAIN,android.chat.openai.com",
@@ -247,6 +256,7 @@
     },
     "spark-http": {
       "document_sha256": "61123f6c7c6a2ec03dba07d14fa5cdcba2d87ef4ebd3522009b7f560a64855d9",
+      "extraction_scope": "b228dd0c347f33b597fbbec89d9278bffd50ac21126e95ea5bb5fc717cef664a",
       "extractor": 1,
       "rules": [
         "DOMAIN,spark-api-open.xf-yun.com"
@@ -257,52 +267,62 @@
   },
   "observations": {
     "anthropic-network": {
-      "last_success_at": "2026-12-10T01:11:35Z",
+      "facts_sha256": "95ae7b40f967e035647f3f898a101a4c340457a8ceb907dd83f1444875ebe8d0",
+      "last_success_at": "2026-12-10T01:51:57Z",
       "url": "https://code.claude.com/docs/en/corporate-proxy",
       "vendor": "claude"
     },
     "cursor-cloud-agent": {
-      "last_success_at": "2026-12-10T01:11:36Z",
+      "facts_sha256": "e8a02bdb4293f7d5e1f96a2c7bb5f4097243b90aefa430cf1ddee82fb084c199",
+      "last_success_at": "2026-12-10T01:51:57Z",
       "url": "https://cursor.com/docs/cloud-agent/self-hosted/pool",
       "vendor": "cursor"
     },
     "cursor-network": {
-      "last_success_at": "2026-12-10T01:11:36Z",
+      "facts_sha256": "d85b441b912373887b66c9f6c85d3388265fa521379597bdba82bfeb59c86ffb",
+      "last_success_at": "2026-12-10T01:51:57Z",
       "url": "https://cursor.com/docs/enterprise/network-configuration",
       "vendor": "cursor"
     },
     "cursor-sign-in": {
-      "last_success_at": "2026-12-10T01:11:36Z",
+      "facts_sha256": "1c44f1c11d3999b32b07c533bef3078f3c8743a5ce423019bb017c3691323680",
+      "last_success_at": "2026-12-10T01:51:57Z",
       "url": "https://cursor.com/help/troubleshooting/sign-in-domains",
       "vendor": "cursor"
     },
     "github-copilot-network": {
-      "last_success_at": "2026-12-10T01:11:38Z",
+      "facts_sha256": "9f45397b10fd98053dab3245d0f36736e62c53903fb3058dfd50c27745962822",
+      "last_success_at": "2026-12-10T01:51:57Z",
       "url": "https://docs.github.com/en/copilot/reference/copilot-allowlist-reference",
       "vendor": "github-copilot"
     },
     "google-codeassist": {
-      "last_success_at": "2026-12-10T01:11:36Z",
+      "facts_sha256": "8c6e2f8902a396f9880bfa40ce928ad7667772b5c40c8465d87fce7653ce9cea",
+      "last_success_at": "2026-12-10T01:51:57Z",
       "url": "https://docs.cloud.google.com/gemini/docs/codeassist/set-up-gemini?hl=en",
       "vendor": "google-ai"
     },
     "google-generative-api": {
-      "last_success_at": "2026-12-10T01:11:36Z",
+      "facts_sha256": "8335b0e8a227b61d6e73a02699164a581e974758502d8b7ad078e4e1528f64b7",
+      "last_success_at": "2026-12-10T01:51:57Z",
       "url": "https://generativelanguage.googleapis.com/$discovery/rest?version=v1beta",
       "vendor": "google-ai"
     },
     "hunyuan-regions": {
-      "last_success_at": "2026-12-10T01:11:37Z",
+      "facts_sha256": "2a448f1b950fe0636a96455dd6e2e710aac122b25a0c6be264a49b2e6c20416a",
+      "last_success_at": "2026-12-10T01:51:57Z",
       "url": "https://cloud.tencent.com/document/product/1729/101841",
       "vendor": "tencent-ai"
     },
     "openai-network": {
-      "last_success_at": "2026-12-10T01:11:35Z",
+      "facts_sha256": "a927614f99b51a17b9cca8261a2d133e27af1b6e61fc99367888eabb2f696e63",
+      "last_success_at": "2026-12-10T01:51:57Z",
       "url": "https://help.openai.com/en/articles/9247338",
       "vendor": "openai"
     },
     "spark-http": {
-      "last_success_at": "2026-12-10T01:11:38Z",
+      "facts_sha256": "a5ae54d9a8fc253e20fb051eca5fc5fafe132bf14f7f572f3f822607a46269eb",
+      "last_success_at": "2026-12-10T01:51:57Z",
       "url": "https://www.xfyun.cn/doc/spark/HTTP%E8%B0%83%E7%94%A8%E6%96%87%E6%A1%A3.html",
       "vendor": "iflytek-spark"
     }

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from rules import Rule, forbidden_core
+from rules import Rule, forbidden_core, selection_files, selection_key
 
 
 def key_of(row):
@@ -64,8 +64,9 @@ def scope_problem(key, sources, catalog, patches):
             return None
 
     for source, selected in spec.get("select", {}).items():
-        marker = f"v2fly:data/{source} (selected explicit rule)"
-        if rule.value in selected and marker in origins:
+        if selection_key(catalog, rule) in selected and any(
+            f"v2fly:data/{path} (selected explicit rule)" in origins for path in selection_files(catalog, source)
+        ):
             return None
 
     return "source-not-authorized-by-catalog"

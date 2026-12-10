@@ -8,7 +8,7 @@ import re
 import subprocess
 
 from rules import (MAX_INCLUDE_DEPTH, MAX_SOURCE_BYTES, MAX_SOURCE_FILES, MAX_SOURCE_RULES,
-                   json_text, parse_v2fly, read_json, sha256, voice_rules)
+                   json_text, parse_v2fly, read_json, selection_files, sha256, voice_rules)
 
 VOICE_URL = "https://openai.com/chatgpt-voice.json"
 
@@ -60,7 +60,8 @@ def snapshot_from_repo(repo: Path, snapshot: Path, catalog, voice: bytes):
     data = snapshot / "v2fly"
     data.mkdir(parents=True)
     recursive_names = {name for vendor in catalog["vendors"] for name in vendor.get("sources", [])}
-    explicit_names = {name for vendor in catalog["vendors"] for name in vendor.get("select", {})}
+    explicit_names = {filename for vendor in catalog["vendors"] for name in vendor.get("select", {})
+                      for filename in selection_files(catalog, name)}
     written, expanded, rows_by_name = set(), set(), {}
     total_bytes = 0
     total_rules = 0
