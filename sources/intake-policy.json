@@ -25,6 +25,8 @@
     "remote.ssh.localserverdownload": "Cursor Remote SSH configuration key shown in prose",
     "s3.us-east-1.amazonaws.com": "Shared regional S3 namespace; exact tenant hosts remain eligible for review",
     "cdn.jsdelivr.net": "Shared JavaScript CDN for arbitrary projects",
+    "cdn.plot.ly": "Shared Plotly charting library CDN used by Claude artifacts",
+    "hcaptcha.com": "Shared browser verification service used at sign-in; the root and wildcard span many products",
     "cdn.tailwindcss.com": "Shared CSS tooling CDN",
     "cdnjs.cloudflare.com": "Shared JavaScript CDN",
     "unpkg.com": "Shared JavaScript CDN for arbitrary npm packages; not a Claude-specific endpoint",

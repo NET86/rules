@@ -362,7 +362,9 @@ def analyze_selected_sources(root, data, production_entries):
         wanted, seen, found = set(watch["sections"]), set(), set()
         section = None
         for line in (data / source).read_text(encoding="utf-8").splitlines():
-            if line.startswith("# ") and not line.startswith("# https://"):
+            if watch.get("stop_at_blank") and not line.strip():
+                section = None
+            elif line.startswith("# ") and not line.startswith("# https://"):
                 section = line[2:].strip()
                 if section in wanted:
                     seen.add(section)
