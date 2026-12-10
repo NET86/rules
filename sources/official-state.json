@@ -268,61 +268,61 @@
   "observations": {
     "anthropic-network": {
       "facts_sha256": "95ae7b40f967e035647f3f898a101a4c340457a8ceb907dd83f1444875ebe8d0",
-      "last_success_at": "2026-12-10T02:10:46Z",
+      "last_success_at": "2026-12-10T04:02:43Z",
       "url": "https://code.claude.com/docs/en/corporate-proxy",
       "vendor": "claude"
     },
     "cursor-cloud-agent": {
       "facts_sha256": "e8a02bdb4293f7d5e1f96a2c7bb5f4097243b90aefa430cf1ddee82fb084c199",
-      "last_success_at": "2026-12-10T02:10:46Z",
+      "last_success_at": "2026-12-10T04:02:43Z",
       "url": "https://cursor.com/docs/cloud-agent/self-hosted/pool",
       "vendor": "cursor"
     },
     "cursor-network": {
       "facts_sha256": "d85b441b912373887b66c9f6c85d3388265fa521379597bdba82bfeb59c86ffb",
-      "last_success_at": "2026-12-10T02:10:46Z",
+      "last_success_at": "2026-12-10T04:02:43Z",
       "url": "https://cursor.com/docs/enterprise/network-configuration",
       "vendor": "cursor"
     },
     "cursor-sign-in": {
       "facts_sha256": "1c44f1c11d3999b32b07c533bef3078f3c8743a5ce423019bb017c3691323680",
-      "last_success_at": "2026-12-10T02:10:46Z",
+      "last_success_at": "2026-12-10T04:02:43Z",
       "url": "https://cursor.com/help/troubleshooting/sign-in-domains",
       "vendor": "cursor"
     },
     "github-copilot-network": {
       "facts_sha256": "9f45397b10fd98053dab3245d0f36736e62c53903fb3058dfd50c27745962822",
-      "last_success_at": "2026-12-10T02:10:46Z",
+      "last_success_at": "2026-12-10T04:02:43Z",
       "url": "https://docs.github.com/en/copilot/reference/copilot-allowlist-reference",
       "vendor": "github-copilot"
     },
     "google-codeassist": {
       "facts_sha256": "8c6e2f8902a396f9880bfa40ce928ad7667772b5c40c8465d87fce7653ce9cea",
-      "last_success_at": "2026-12-10T02:10:46Z",
+      "last_success_at": "2026-12-10T04:02:43Z",
       "url": "https://docs.cloud.google.com/gemini/docs/codeassist/set-up-gemini?hl=en",
       "vendor": "google-ai"
     },
     "google-generative-api": {
       "facts_sha256": "8335b0e8a227b61d6e73a02699164a581e974758502d8b7ad078e4e1528f64b7",
-      "last_success_at": "2026-12-10T02:10:46Z",
+      "last_success_at": "2026-12-10T04:02:43Z",
       "url": "https://generativelanguage.googleapis.com/$discovery/rest?version=v1beta",
       "vendor": "google-ai"
     },
     "hunyuan-regions": {
       "facts_sha256": "2a448f1b950fe0636a96455dd6e2e710aac122b25a0c6be264a49b2e6c20416a",
-      "last_success_at": "2026-12-10T02:10:46Z",
+      "last_success_at": "2026-12-10T04:02:43Z",
       "url": "https://cloud.tencent.com/document/product/1729/101841",
       "vendor": "tencent-ai"
     },
     "openai-network": {
       "facts_sha256": "a927614f99b51a17b9cca8261a2d133e27af1b6e61fc99367888eabb2f696e63",
-      "last_success_at": "2026-12-10T02:10:46Z",
+      "last_success_at": "2026-12-10T04:02:43Z",
       "url": "https://help.openai.com/en/articles/9247338",
       "vendor": "openai"
     },
     "spark-http": {
       "facts_sha256": "a5ae54d9a8fc253e20fb051eca5fc5fafe132bf14f7f572f3f822607a46269eb",
-      "last_success_at": "2026-12-10T02:10:46Z",
+      "last_success_at": "2026-12-10T04:02:43Z",
       "url": "https://www.xfyun.cn/doc/spark/HTTP%E8%B0%83%E7%94%A8%E6%96%87%E6%A1%A3.html",
       "vendor": "iflytek-spark"
     }
