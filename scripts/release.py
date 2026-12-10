@@ -14,8 +14,8 @@ import time
 from pathlib import Path
 
 from rules import ROOT, json_text, sha256
-from sync import fetch
-from verify_rules import verify
+from source_http import fetch
+from verify_rules import artifact_specs, verify
 from runtime_cache import RuntimeGateSession
 
 AUTO_PATHS = ["sources/snapshot", "sources/official-state.json", "sources/automation-state.json", "rules"]
@@ -496,12 +496,9 @@ def downloaded_rules(root, revision, expected, get=fetch, max_wait=420, pause=ti
         if contract.get("path") != "sources/semantic-contracts.json" or not re.fullmatch(r"[a-f0-9]{64}", contract.get("sha256", "")):
             raise ValueError("Unsafe semantic contract reference")
         paths[contract["path"]] = contract["sha256"]
-    for targets in expected["bundles"].values():
-        for spec in targets.values():
-            path = spec["path"]
-            if not re.fullmatch(r"rules/(?:surge|mihomo)/[a-z0-9-]+\.(?:list|yaml)", path):
-                raise ValueError("Unsafe published artifact path")
-            paths[path] = spec["sha256"]
+    for name, targets in expected["bundles"].items():
+        for _, spec in artifact_specs(name, targets):
+            paths[spec["path"]] = spec["sha256"]
     def one(item):
         path, digest = item
         # GitHub's ref-resolution/CDN cache can outlive a branch update even

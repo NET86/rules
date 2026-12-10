@@ -12,19 +12,19 @@ from pathlib import Path
 from urllib.error import HTTPError
 
 from rules import ROOT, sha256
-from sync import RETRYABLE_HTTP_STATUSES, fetch
+from source_http import RETRYABLE_HTTP_STATUSES, fetch
 
-VERSION = "v1.19.31"
+VERSION = "v1.19.34"
 ASSETS = {
     "Windows": (
-        "mihomo-windows-amd64-v1-v1.19.31.zip",
-        "d89c9bd746e8aacff89b2edf674813e25e8bd2dc565f4e12dc3b4526dd2b3177",
-        563462668,
+        "mihomo-windows-amd64-v1-v1.19.34.zip",
+        "703e325bfeee582f874b06d054eaae55ab7c194645d1835411685aafa85da5ea",
+        734504964,
     ),
     "Linux": (
-        "mihomo-linux-amd64-v1-v1.19.31.gz",
-        "d4304c546c3cddcb6fafd4b4fddb0ba1a95ffa36606fda56d75db2e59ad24114",
-        563462722,
+        "mihomo-linux-amd64-v1-v1.19.34.gz",
+        "0c07340a01408d033dda4088ea2a4c1e4d82aeed7b2f84f7c046e93b6ff3290c",
+        734505051,
     ),
 }
 DOWNLOAD_LIMIT = 100_000_000

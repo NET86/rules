@@ -3,7 +3,7 @@
 
 from automation import scope_problem, vendor_spec
 from rules import ROOT, Rule, forbidden_core, json_text, load_explicit_source, load_source, read_json, excluded_by_source_metadata, unreviewed_source_attributes
-from sync import fetch
+from source_http import fetch
 
 
 SUMMARY_LIMIT = 10
@@ -53,6 +53,7 @@ def analyze(source, content, existing, dropped=None):
     """Compare each product section with its own vendor's core rules."""
     dropped = dropped or {}
     ignored = set(source.get("ignore_rules", []))
+    ignored_by_section = source.get("ignore_rules_by_section", {})
     wanted_sections = set(source.get("sections", []))
     seen_sections = set()
     active = []
@@ -75,7 +76,7 @@ def analyze(source, content, existing, dropped=None):
         raise ValueError(f"Unexpected empty rule response: {source['id']}")
     gaps, excluded, already_covered = set(), 0, 0
     for section, line in sorted(set(active), key=lambda row: ((row[0] or ""), row[1])):
-        if line in ignored:
+        if line in ignored or line in ignored_by_section.get(section, ()):
             excluded += 1
             continue
         fields = line.split(",")

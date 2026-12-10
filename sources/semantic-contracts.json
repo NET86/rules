@@ -91,8 +91,8 @@
       "must_not_match": ["qwen.ai", "notdeepseek.com"]
     },
     "qwen": {
-      "must_match": ["qwen.ai", "tongyi.aliyun.com"],
-      "must_not_match": ["www.aliyun.com", "deepseek.com"]
+      "must_match": ["qwen.ai", "qwenlm.ai", "tongyi.aliyun.com"],
+      "must_not_match": ["www.aliyun.com", "deepseek.com", "agentclientprotocol.com"]
     },
     "kimi": {
       "must_match": ["kimi.com", "moonshot.ai"],

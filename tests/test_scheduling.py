@@ -195,6 +195,8 @@ class DependencyApiTests(unittest.TestCase):
 
 class DependencyGitTests(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch.dict(os.environ, GIT_CONFIG_COUNT="0", GIT_CONFIG_NOSYSTEM="1",
+                                     GIT_CONFIG_GLOBAL=os.devnull))
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)

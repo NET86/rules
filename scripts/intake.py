@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from urllib.parse import urljoin, urlsplit
 from html.parser import HTMLParser
 
+from source_http import fetch as standard_fetch
 from rules import ROOT, Rule, read_json, json_text, sha256, parse_v2fly, excluded_by_source_metadata
 
 # Partial-label wildcards must not be truncated into broader parent domains.
@@ -141,7 +142,6 @@ def fetch_official(source, fetch, *, diagnostics=None):
     diagnostics = diagnostics if diagnostics is not None else []
     pinned_openai = source['url'] == 'https://help.openai.com/en/articles/9247338'
     try:
-        from sync import fetch as standard_fetch
         if fetch is standard_fetch:
             data = fetch(source['url'], diagnostics=diagnostics,
                          allowed_hosts={'help.openai.com'} if pinned_openai else None)
@@ -205,14 +205,14 @@ def refresh_official(root, fetch):
     if not isinstance(state, dict) or state.get("schema") != 1 or not isinstance(state.get("documents"), dict):
         raise ValueError("Invalid official state structure")
     updated = {"schema": 1, "documents": {}}
-    observations = dict(state.get('observations', {}))
+    observations = {}
     report = {"sources": {}, "review_required": []}
     sources = read_json(root / "sources/official.json")["sources"]
     for source in sources:
-        previous_observation = observations.get(source['id'], {})
-        if (not isinstance(previous_observation, dict) or previous_observation.get('url') != source['url']
-                or previous_observation.get('vendor') != source['vendor']):
-            observations.pop(source['id'], None)
+        previous_observation = state.get('observations', {}).get(source['id'])
+        if (isinstance(previous_observation, dict) and previous_observation.get('url') == source['url']
+                and previous_observation.get('vendor') == source['vendor']):
+            observations[source['id']] = previous_observation
         try:
             updated["documents"][source["id"]] = validate_document(source, state["documents"].get(source["id"]))
         except ValueError:
@@ -222,8 +222,8 @@ def refresh_official(root, fetch):
         for source in sources:
             diagnostics = []
             jobs[pool.submit(fetch_official, source, fetch, diagnostics=diagnostics)] = (source, diagnostics)
-        for job in concurrent.futures.as_completed(jobs):
-            source, diagnostics = jobs[job]
+        # All fetches are in flight. Emit diagnostics in configured source order.
+        for job, (source, diagnostics) in jobs.items():
             try:
                 payload, transport = job.result()
                 doc = extract_document(source, payload)
@@ -362,7 +362,9 @@ def analyze_selected_sources(root, data, production_entries):
         wanted, seen, found = set(watch["sections"]), set(), set()
         section = None
         for line in (data / source).read_text(encoding="utf-8").splitlines():
-            if line.startswith("# ") and not line.startswith("# https://"):
+            if watch.get("stop_at_blank") and not line.strip():
+                section = None
+            elif line.startswith("# ") and not line.startswith("# https://"):
                 section = line[2:].strip()
                 if section in wanted:
                     seen.add(section)
@@ -385,11 +387,10 @@ def analyze_selected_sources(root, data, production_entries):
 
 
 def main():
-    from sync import fetch
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--refresh-official", action="store_true")
     args = parser.parse_args()
-    state, report = refresh_official(ROOT, fetch)
+    state, report = refresh_official(ROOT, standard_fetch)
     if args.refresh_official:
         (ROOT / "sources/official-state.json").write_text(json_text(state), encoding="utf-8", newline="\n")
     work = ROOT / ".work"

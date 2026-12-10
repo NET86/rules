@@ -1,6 +1,8 @@
 """Fail-closed review of V2Fly attributes across production and source radars."""
 import json
+import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -122,11 +124,7 @@ class AttributePolicyTests(unittest.TestCase):
             root = Path(td)
             source = root / "sources"
             source.mkdir()
-            (source / "watch.json").write_text(json.dumps({
-                "primary_sections": [{
-                    "vendor": "demo", "source": "dedicated", "sections": ["Product"]
-                }]
-            }), encoding="utf-8")
+            watch = {"vendor": "demo", "source": "dedicated", "sections": ["Product"]}
             (source / "patches.json").write_text(json.dumps(self.patches()), encoding="utf-8")
             (source / "catalog.json").write_text(json.dumps({
                 "vendors": [{"id": "demo", "select": {
@@ -138,10 +136,15 @@ class AttributePolicyTests(unittest.TestCase):
             (data / "dedicated").write_text(
                 "# Product\nfull:normal.example.com @cn\n"
                 "full:unknown.example.com @upcoming\n"
-                "full:tracking.example.com @telemetry\n", encoding="utf-8")
-            pending = intake.analyze_selected_sources(root, data, {})
-        self.assertEqual([(p["rule"], p["reason"]) for p in pending],
-                         [("DOMAIN,normal.example.com", "selected-product-uncovered-domain")])
+                "full:tracking.example.com @telemetry\n\nfull:unlabelled.example.com\n", encoding="utf-8")
+            for boundary, expected in (({}, {"DOMAIN,normal.example.com", "DOMAIN,unlabelled.example.com"}),
+                                       ({"stop_at_blank": True}, {"DOMAIN,normal.example.com"})):
+                with self.subTest(boundary=boundary):
+                    (source / "watch.json").write_text(json.dumps({"primary_sections": [watch | boundary]}),
+                                                       encoding="utf-8")
+                    pending = intake.analyze_selected_sources(root, data, {})
+                    self.assertEqual({(p["rule"], p["reason"]) for p in pending},
+                                     {(rule, "selected-product-uncovered-domain") for rule in expected})
 
     def test_secondary_radar_does_not_grant_unknown_tagged_authority(self):
         with tempfile.TemporaryDirectory() as td:
@@ -187,56 +190,82 @@ class AttributePolicyTests(unittest.TestCase):
 
 
 class SyncIntegrationTests(unittest.TestCase):
-    def test_real_sync_quarantines_new_tag_and_retains_previous_coverage(self):
-        with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
-            for directory in ("sources", "rules"):
-                shutil.copytree(rules.ROOT / directory, root / directory)
-            old_rule = "DOMAIN,copilot-proxy.githubusercontent.com"
-            previous = rules.read_json(root / "rules/manifest.json")
-            self.assertTrue(any(row["vendor"] == "github-copilot" and row["rule"] == old_rule
-                                for row in previous["provenance"]))
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.repo = self.root / "upstream"
+        self.sources = self.root / "sources"
+        self.sources.mkdir()
+        self.enterContext(patch.dict(os.environ, GIT_CONFIG_COUNT="0", GIT_CONFIG_NOSYSTEM="1",
+                                     GIT_CONFIG_GLOBAL=os.devnull))
+        subprocess.run(["git", "init", "--template=", str(self.repo)], check=True, capture_output=True)
+        (self.repo / "data").mkdir()
+        shutil.copyfile(rules.ROOT / "sources/snapshot/V2FLY-LICENSE", self.repo / "LICENSE")
+        self.voice = self.root / "voice.json"
+        self.voice.write_text(json.dumps({"prefixes": [{"ipv4Prefix": "8.8.8.8/32"}]}), encoding="utf-8")
 
-            def export(_repo, snapshot, _catalog, _voice):
-                shutil.copytree(root / "sources/snapshot", snapshot)
-                path = snapshot / "v2fly/github-copilot"
-                old = path.read_text(encoding="utf-8")
-                self.assertIn("full:copilot-proxy.githubusercontent.com\n", old)
-                path.write_text(
-                    old.replace("full:copilot-proxy.githubusercontent.com\n",
-                                "full:copilot-proxy.githubusercontent.com @newstatus\n")
-                    + "full:p3-review.githubusercontent.com @future\n",
-                    encoding="utf-8")
-                lock = rules.read_json(snapshot / "lock.json")
-                lock["sha256"]["v2fly/github-copilot"] = rules.sha256(path.read_bytes())
-                (snapshot / "lock.json").write_text(rules.json_text(lock), encoding="utf-8")
+        profiles = {name: {"members": [vendor], "budget": 1} for name, vendor in
+                    (("ai-daily", "openai"), ("ai-core", "openai"), ("ai-cn", "qwen"))}
+        vendors = [{"id": "openai", "name": "OpenAI", "group": "global", "sources": ["dedicated"]},
+                   {"id": "qwen", "name": "Qwen", "group": "cn",
+                    "select": {"mixed-cn": ["qwen.example.net"], "mixed-other": ["other.example.net"]}}]
+        self.write_input("catalog", {"vendors": vendors, "profiles": profiles})
+        self.write_input("patches", {"add": [], "drop": {}, "surge_regex": {}})
+        self.write_input("automation", {"removal_grace_days": 14, "removal_min_observation_days": 3})
+        self.write_input("automation-state", {"schema": 1, "pending": [], "retained": []})
+        self.write_input("official", {"sources": []})
+        self.write_input("official-state", {"schema": 1, "documents": {}})
+        self.write_input("intake-policy", {})
+        self.write_input("watch", {"primary_sections": []})
+        old = {"must_match": ["old.example.net"], "must_not_match": ["new.example.net"]}
+        qwen = {"must_match": ["qwen.example.net"], "must_not_match": ["old.example.net"]}
+        self.write_input("semantic-contracts", {"schema": 2, "vendors": {"openai": old, "qwen": qwen},
+                                                "profiles": {"ai-core": old, "ai-daily": old, "ai-cn": qwen}})
 
-            argv = ["sync.py", "--source-repo", str(root / "local-source"),
-                    "--voice-file", str(root / "sources/snapshot/openai-voice.json")]
-            official = (rules.read_json(root / "sources/official-state.json"),
-                        {"sources": {}, "review_required": []})
-            with patch.object(sync, "ROOT", root), patch.object(sys, "argv", argv), \
-                 patch.object(sync, "snapshot_from_repo", side_effect=export), \
-                 patch.object(sync, "refresh_official", return_value=official):
-                self.assertEqual(sync.main(), 0)
-            report = rules.read_json(root / ".work/sync-report.json")
-            rows = [r for r in report["review_required"]
-                    if r["reason"] == "unreviewed-upstream-attribute"]
-            self.assertEqual({r["rule"] for r in rows},
-                             {old_rule, "DOMAIN,p3-review.githubusercontent.com"})
-            self.assertEqual(report["deletion_observation_frozen_vendors"], [])
-            self.assertEqual(report["deletion_observation_frozen_rules"], [
-                {"vendor": "github-copilot", "rule": old_rule}
-            ])
-            self.assertEqual(report["quarantined_count"], 2)
-            self.assertEqual(report["source_health"]["v2fly"], "reviewed-local-input")
-            state = rules.read_json(root / "sources/automation-state.json")
-            manifest = rules.read_json(root / "rules/manifest.json")
-            self.assertTrue(any(r["vendor"] == "github-copilot" and
-                                r["rule"] == old_rule for r in state["retained"]))
-            self.assertTrue(any(r["vendor"] == "github-copilot" and
-                                r["rule"] == old_rule for r in manifest["provenance"]))
-            self.assertFalse(any(r["rule"] == "DOMAIN,p3-review.githubusercontent.com"
-                                 for r in manifest["provenance"]))
-            self.assertNotIn("p3-review.githubusercontent.com",
-                             (root / "rules/surge/github-copilot.list").read_text(encoding="utf-8"))
+    def write_input(self, name, data):
+        (self.sources / f"{name}.json").write_text(rules.json_text(data), encoding="utf-8", newline="\n")
+
+    def sync_revision(self, dedicated, mixed_cn, mixed_other):
+        for name, text in (("dedicated", dedicated), ("mixed-cn", mixed_cn), ("mixed-other", mixed_other)):
+            (self.repo / "data" / name).write_text(text, encoding="utf-8", newline="\n")
+        subprocess.run(["git", "add", "."], cwd=self.repo, check=True, capture_output=True)
+        subprocess.run(["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                        "commit", "-qm", "fixture revision"], cwd=self.repo, check=True, capture_output=True)
+        argv = ["sync.py", "--source-repo", str(self.repo), "--voice-file", str(self.voice)]
+        with patch.object(sync, "ROOT", self.root), patch.object(sys, "argv", argv):
+            self.assertEqual(sync.main(), 0)
+        return rules.read_json(self.root / ".work/sync-report.json")
+
+    def test_real_sync_replays_quarantine_alongside_an_independent_source_move(self):
+        baseline = self.sync_revision("full:old.example.net\n", "qwen.example.net\n", "other.example.net\n")
+        self.assertEqual(baseline["review_required"], [])
+        report = self.sync_revision("full:old.example.net @newstatus\nfull:new.example.net @future\n",
+                                    "# moved\n", "other.example.net\nqwen.example.net\n")
+        old, new, moved = "DOMAIN,old.example.net", "DOMAIN,new.example.net", "DOMAIN-SUFFIX,qwen.example.net"
+        frozen = {("openai", old), ("qwen", moved)}
+        self.assertEqual({(r["vendor"], r["rule"]) for r in report["deletion_observation_frozen_rules"]}, frozen)
+        self.assertEqual(report["deletion_observation_frozen_vendors"], [])
+        self.assertEqual(report["quarantined_count"], 2)
+        self.assertEqual(report["source_health"]["v2fly"], "reviewed-local-input")
+        self.assertEqual([(r["vendor"], r["source"], r["value"]) for r in report["review_required"]
+                          if r["reason"] == "selected-upstream-domain-disappeared-or-moved"],
+                         [("qwen", "mixed-cn", "qwen.example.net")])
+        tags = {(r["rule"], tuple(r["attributes"])) for r in report["review_required"]
+                if r["reason"] == "unreviewed-upstream-attribute"}
+        self.assertEqual(tags, {(old, ("@newstatus",)), (new, ("@future",))})
+        state = rules.read_json(self.sources / "automation-state.json")
+        self.assertEqual({(r["vendor"], r["rule"]) for r in state["retained"]}, frozen)
+        manifest = rules.read_json(self.root / "rules/manifest.json")
+        active = {(r["vendor"], r["rule"]) for r in manifest["provenance"]}
+        self.assertTrue(frozen <= active)
+        self.assertNotIn(("openai", new), active)
+        for relative, body in rules.compile_outputs(self.root).items():
+            self.assertEqual((self.root / relative).read_bytes(), body.encode(), relative)
+        for target, ext in (("surge", "list"), ("mihomo", "yaml")):
+            artifact = (self.root / f"rules/{target}/openai.{ext}").read_text(encoding="utf-8")
+            self.assertIn(old, artifact)
+            self.assertNotIn(new, artifact)
+        self.write_input("automation-state", dict(state, attribute_quarantine=[]))
+        with self.assertRaisesRegex(ValueError, "quarantine"):
+            rules.compile_outputs(self.root)

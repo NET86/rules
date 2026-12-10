@@ -56,7 +56,7 @@ class MihomoDownloadTests(unittest.TestCase):
                     patch.object(download_mihomo.platform, "machine", return_value="x86_64"),
                     patch.dict(download_mihomo.ASSETS, {"Linux": ("test.gz", sha256(archive), 123)}),
                     patch("urllib.request.OpenerDirector.open", autospec=True, side_effect=open_request),
-                    patch("sync.time.sleep"),
+                    patch("source_http.time.sleep"),
                 ):
                     if payload == archive:
                         download_mihomo.main()

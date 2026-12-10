@@ -51,6 +51,7 @@
   ],
   "drop": {
     "cursor": {
+      "DOMAIN,grok.com": "Cursor's vendor contract excludes the Grok product root; its reviewed exact auth.grok.com host remains covered",
       "DOMAIN,accounts.spacex.ai": "Superseded by accounts.spacexsi.com in the current Cursor network and sign-in documentation (reviewed 2026-11-25)"
     },
     "openai": {

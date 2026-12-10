@@ -15,6 +15,7 @@ import automation
 import audit_sources
 import notify_review
 import sync
+import source_http
 import verify_mihomo
 
 
@@ -174,6 +175,19 @@ class AuditTests(unittest.TestCase):
         self.assertFalse(pending)
         self.assertEqual(summary["excluded_by_policy_count"], 1)
         self.assertEqual(len(self.existing), 1)
+
+    def test_reviewed_exclusion_applies_only_to_the_exact_rule_in_one_section(self):
+        source = dict(self.source, sections=["Google", "Cursor"],
+                      ignore_rules_by_section={"Google": ["DOMAIN,sandbox.example.net"]})
+        pending, summary = audit_sources.analyze(source, "\n".join([
+            "# >> Google", "DOMAIN,sandbox.example.net", "DOMAIN-SUFFIX,sandbox.example.net",
+            "DOMAIN,new.example.net", "# >> Cursor", "DOMAIN,sandbox.example.net",
+        ]), {})
+        self.assertEqual(summary["excluded_by_policy_count"], 1)
+        self.assertEqual({(r["section"], r["rule"]) for r in pending}, {
+            ("Google", "DOMAIN-SUFFIX,sandbox.example.net"), ("Google", "DOMAIN,new.example.net"),
+            ("Cursor", "DOMAIN,sandbox.example.net"),
+        })
 
     def test_section_allowlist_ignores_out_of_scope_products(self):
         source = dict(self.source, sections=["Keep"])
@@ -378,7 +392,7 @@ class ResilienceTests(unittest.TestCase):
             with self.subTest(encoding=encoding, limit=limit):
                 response = io.BytesIO(payload)
                 response.headers = {"Content-Encoding": encoding}
-                with patch.object(sync.urllib.request, "urlopen", return_value=response):
+                with patch.object(source_http.urllib.request, "urlopen", return_value=response):
                     if expected is None:
                         with self.assertRaises((OSError, ValueError)):
                             sync.fetch("https://official.example", limit=limit, attempts=1)
@@ -390,14 +404,14 @@ class ResilienceTests(unittest.TestCase):
         response.__enter__ = Mock(return_value=response)
         response.__exit__ = Mock(return_value=False)
         response.read.return_value = b"valid"
-        with patch.object(sync.urllib.request, "urlopen", side_effect=[OSError("transient"), response]) as fetch, patch.object(sync.time, "sleep"):
+        with patch.object(source_http.urllib.request, "urlopen", side_effect=[OSError("transient"), response]) as fetch, patch.object(source_http.time, "sleep"):
             self.assertEqual(sync.fetch("https://example.com"), b"valid")
             self.assertEqual(fetch.call_count, 2)
 
     def test_permanent_http_error_not_retried(self):
         error = urllib.error.HTTPError("https://example.com", 404, "missing", {}, None)
         try:
-            with patch.object(sync.urllib.request, "urlopen", side_effect=error) as fetch:
+            with patch.object(source_http.urllib.request, "urlopen", side_effect=error) as fetch:
                 with self.assertRaises(urllib.error.HTTPError):
                     sync.fetch("https://example.com")
                 self.assertEqual(fetch.call_count, 1)

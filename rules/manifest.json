@@ -31,14 +31,14 @@
     },
     "ai-daily": {
       "mihomo": {
-        "count": 942,
+        "count": 964,
         "path": "rules/mihomo/ai-daily.yaml",
-        "sha256": "83127127ad46921b49bb0d406a51e29f4b777ff9514794a5cd02c5802b06238e"
+        "sha256": "a3f9cffc22905b468de6f16428c6129e2450e1b45cb96e5cbb36a2c6cbc43fa8"
       },
       "surge": {
-        "count": 942,
+        "count": 964,
         "path": "rules/surge/ai-daily.list",
-        "sha256": "d00651b8476539a8622ac871c301a2766fb65d7ebc8fa0ea040caac729d4cc1b"
+        "sha256": "38cd4faa90c1c06d7142ccc638fcbc4f212780d5bd8d012c894da0fea7dc35f7"
       }
     },
     "baidu-wenxin": {
@@ -247,14 +247,14 @@
     },
     "openai-voice-ip": {
       "mihomo": {
-        "count": 849,
+        "count": 871,
         "path": "rules/mihomo/openai-voice-ip.yaml",
-        "sha256": "b3b8cb096b7dc7a7fd4a1cc1707d9001d9cfa3032d1060e9b348447a3a2f8488"
+        "sha256": "28854e7c83eca5bcc00d6da8e5af586b8c75a064e0b4478c2372428ee72f6b4a"
       },
       "surge": {
-        "count": 849,
+        "count": 871,
         "path": "rules/surge/openai-voice-ip.list",
-        "sha256": "f850417ddf0fc2fc979ce48b8f121346436dacfe1a73ac84b8b89b9ccf7b5323"
+        "sha256": "04761950ad0afd81b8eda5b29f655a68dac5902214a8f2a888749753ad223382"
       }
     },
     "perplexity": {
@@ -1527,7 +1527,7 @@
     {
       "rule": "DOMAIN-SUFFIX,qwen.ai",
       "sources": [
-        "v2fly:data/category-ai-cn (selected explicit rule)"
+        "v2fly:data/category-ai-!cn (selected explicit rule)"
       ],
       "tier": "core",
       "vendor": "qwen"
@@ -1535,7 +1535,7 @@
     {
       "rule": "DOMAIN-SUFFIX,qwenlm.ai",
       "sources": [
-        "v2fly:data/category-ai-cn (selected explicit rule)"
+        "v2fly:data/category-ai-!cn (selected explicit rule)"
       ],
       "tier": "core",
       "vendor": "qwen"
@@ -1808,15 +1808,15 @@
   "schema": 2,
   "semantic_contract": {
     "path": "sources/semantic-contracts.json",
-    "sha256": "2ae2a775ab3cc1a9924f7d53a409a0246ce5cadcedc47838932d42e55369de65"
+    "sha256": "9445420ff961f2ac88eb6bfb809015ff30f7b1e18e3ea8c4b3c1e275449e381e"
   },
   "upstream": {
     "sha256": {
       "V2FLY-LICENSE": "b9d84a22870d3f21c91a4c6e410c9cc51d00902f5233ad0c84011479244bf7d2",
-      "openai-voice.json": "3d9a11afbe9b3bc8d55bc2cc35d5bd2f532d6c12d25f79b55c91f9e902d798ae",
+      "openai-voice.json": "765c77d73864dfd0b94cb46c0ad05c471f68df8650bf54fb4e3fd8f62589fb3a",
       "v2fly/anthropic": "59ad6a25a6d9759995777fe98f2cf30675199fad00546a0ffe027b95ec0776f0",
-      "v2fly/category-ai-!cn": "e6a58c6d9d1f9a2c68619f5c35494d5b96b169b34bb6935248cb75822fa79637",
-      "v2fly/category-ai-cn": "8d24ed526e1d1d7e67840ecfbd17d78aed7dd72f56e2b6abbd9c65930094bc6b",
+      "v2fly/category-ai-!cn": "af38111fa8b4941ead826234317aaa09abb79bbfba3d8044d8b9d65605468b6a",
+      "v2fly/category-ai-cn": "6540a26636662a6402bf2cbcd0eba27a9ec1dd9463331dccd32e53df40d697e2",
       "v2fly/cursor": "eb7315056ebfb599a7dccedddcb5aa7f7723665aa800e2783fff798c1fa3724e",
       "v2fly/deepseek": "52822c92e87fadcfdc6711133f1270ee77ef030459603a46cf6fa80f75856530",
       "v2fly/doubao": "bab9cb2a638608c857314a1830e01f800e82015d9dae86ef2f938b796699a5bd",
@@ -1829,7 +1829,7 @@
       "v2fly/xai": "4c95fc6465d5f135f5d27935e9b44f6fcc82cfaa0eb6bb4e3232c44c5c581628"
     },
     "v2fly_repository": "https://github.com/v2fly/domain-list-community",
-    "v2fly_revision": "3b638b55da25c985a89e9e00fe124030dea87eab",
+    "v2fly_revision": "117f1c1d51b2cabce0a7e9bb6ce4e4861e222550",
     "voice_url": "https://openai.com/chatgpt-voice.json"
   },
   "vendor_count": 24
