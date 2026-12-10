@@ -2,16 +2,15 @@
   "schema": 2,
   "primary_sections": [
     {"vendor":"google-ai","source":"google-deepmind","sections":["Google Generative Language API","Google AI Studio","NotebookLM"]},
-    {"vendor":"microsoft-copilot","source":"category-ai-!cn","sections":["Copilot"]},
-    {"vendor":"qwen","source":"category-ai-cn","sections":["通义千问"]},
-    {"vendor":"qwen","source":"category-ai-!cn","sections":["Qwen"],"stop_at_blank":true},
-    {"vendor":"kimi","source":"category-ai-cn","sections":["月之暗面"]},
-    {"vendor":"zhipu","source":"category-ai-cn","sections":["智谱"]},
-    {"vendor":"minimax","source":"category-ai-cn","sections":["MiniMax"]},
-    {"vendor":"kling","source":"category-ai-cn","sections":["可灵AI（快手）"]},
-    {"vendor":"baidu-wenxin","source":"category-ai-cn","sections":["文心一言"]},
-    {"vendor":"tencent-ai","source":"category-ai-cn","sections":["腾讯混元","元宝"]},
-    {"vendor":"iflytek-spark","source":"category-ai-cn","sections":["讯飞星火"]}
+    {"vendor":"microsoft-copilot","source":"ai-categories","sections":["Copilot"]},
+    {"vendor":"qwen","source":"ai-categories","sections":["通义千问","Qwen"],"alternative_headings":true,"stop_at_blank":true},
+    {"vendor":"kimi","source":"ai-categories","sections":["月之暗面"]},
+    {"vendor":"zhipu","source":"ai-categories","sections":["智谱"]},
+    {"vendor":"minimax","source":"ai-categories","sections":["MiniMax"]},
+    {"vendor":"kling","source":"ai-categories","sections":["可灵AI（快手）"]},
+    {"vendor":"baidu-wenxin","source":"ai-categories","sections":["文心一言"]},
+    {"vendor":"tencent-ai","source":"ai-categories","sections":["腾讯混元","元宝"]},
+    {"vendor":"iflytek-spark","source":"ai-categories","sections":["讯飞星火"]}
   ],
   "sources": [
     {

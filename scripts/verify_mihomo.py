@@ -86,15 +86,25 @@ def voice_probe_cases(root, manifest, enabled):
     path = manifest["bundles"]["openai-voice-ip"]["mihomo"]["path"]
     lines = parse_artifact((root / path).read_bytes(), "mihomo")
     networks = [ipaddress.ip_network(line.split(",")[1]) for line in lines]
-    addresses = set()
+    intervals = {4: [], 6: []}
+    boundaries = {4: set(), 6: set()}
     for net in networks:
         start, end = int(net.network_address), int(net.broadcast_address)
+        intervals[net.version].append((start, end))
         for value in (start - 1, start, end, end + 1):
             if 0 <= value < 2 ** net.max_prefixlen:
-                addresses.add(type(net.network_address)(value))
-    # Adjacent ranges may touch/overlap: classify against the full union.
-    return [(str(address), enabled and any(address in net for net in networks if address.version == net.version))
-            for address in sorted(addresses, key=lambda ip: (ip.version, int(ip)))]
+                boundaries[net.version].add(value)
+    cases = []
+    for version, address_type in ((4, ipaddress.IPv4Address), (6, ipaddress.IPv6Address)):
+        ordered = iter(sorted(intervals[version]))
+        interval = next(ordered, None)
+        covered_until = -1
+        for address in sorted(boundaries[version]):
+            while interval is not None and interval[0] <= address:
+                covered_until = max(covered_until, interval[1])
+                interval = next(ordered, None)
+            cases.append((str(address_type(address)), enabled and address <= covered_until))
+    return cases
 
 
 def providers_ready(loaded, names):

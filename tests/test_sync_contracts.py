@@ -42,7 +42,7 @@ class SyncContractTests(unittest.TestCase):
             response.geturl.return_value = url
             response.status = 200
             response.headers = {}
-            response.read.return_value = b"official page"
+            response.read1.side_effect = [b"official page", b""]
             diagnostics = []
             data, _ = intake.fetch_official({"url": url}, cli["fetch"], diagnostics=diagnostics)
         self.assertEqual(data, b"official page")

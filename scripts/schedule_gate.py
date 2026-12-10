@@ -3,9 +3,12 @@
 import json
 import os
 import subprocess
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 PRIMARY_RUN_TITLE = "Cloudflare scheduled sync"
+# Cloudflare fires at 04:01, 10:01, 16:01 and 22:01 UTC.
+PRIMARY_ANCHOR = datetime(1970, 1, 1, 4, 1, tzinfo=timezone.utc)
+PRIMARY_INTERVAL = timedelta(hours=6)
 
 
 def backup_needed(history, now):
@@ -19,9 +22,9 @@ def backup_needed(history, now):
     if latest["head_branch"] != "main" or latest["event"] != "workflow_dispatch":
         raise ValueError("Unexpected workflow history")
     created = datetime.fromisoformat(latest["created_at"].replace("Z", "+00:00"))
-    age = (now - created).total_seconds()
+    slot_start = now - (now - PRIMARY_ANCHOR) % PRIMARY_INTERVAL
     succeeded = latest["status"] == "completed" and latest["conclusion"] == "success"
-    return not (0 <= age < 6 * 3600 and succeeded)
+    return not (slot_start <= created <= now and succeeded)
 
 
 def main():
@@ -33,7 +36,7 @@ def main():
             "?branch=main&event=workflow_dispatch&per_page=30"
         ], text=True, encoding="utf-8", timeout=45)
         needed = backup_needed(json.loads(raw), datetime.now(timezone.utc))
-    except (subprocess.SubprocessError, ValueError, KeyError, TypeError):
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
         # A duplicate validated sync is preferable to suppressing the only backup.
         print("History unavailable or invalid; retaining backup sync.")
         needed = True

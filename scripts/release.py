@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
 from pathlib import Path
 
 from rules import ROOT, json_text, sha256
@@ -183,15 +184,18 @@ def render_actions_summary(before, after, sync_report, release_report, limit=SUM
         "unavailable-no-baseline": "不可用（无有效基线）",
     }
     lines.extend(["", "### 来源状态"])
+    retry_sources = {row["source_id"] for row in sync_report.get("retry_next_sync", [])}
     for source, label in (("v2fly", "V2Fly"), ("openai_voice", "OpenAI 语音")):
-        lines.append(f"- {label}：{labels.get(health.get(source), '未知（未提供状态）')}")
+        retry = "，下次同步自动重试" if source in retry_sources else ""
+        lines.append(f"- {label}：{labels.get(health.get(source), '未知（未提供状态）')}{retry}")
     facts = health.get("official_facts", {})
     if facts:
         fresh = sum(status.get("status") == "fresh" for status in facts.values())
         lines.append(f"- 官方资料：{fresh} / {len(facts)} 份抓取成功；完整明细见 sync-report.json。")
         for source, status in sorted(facts.items()):
             if status.get("status") != "fresh":
-                lines.append(f"- 官方资料 `{source}`：{labels.get(status.get('status'), '未知（未提供状态）')}")
+                retry = "，下次同步自动重试" if status.get("action") == "retry-next-sync" else ""
+                lines.append(f"- 官方资料 `{source}`：{labels.get(status.get('status'), '未知（未提供状态）')}{retry}")
     else:
         lines.append("- 官方资料：未知（未提供状态）")
     if review_required:
@@ -329,6 +333,15 @@ class Publisher:
             if self.remote_ref(branch) != revision:
                 raise RuntimeError(f"Concurrent {branch} update; refusing to overwrite it")
 
+    def advance_release_refs(self, changes):
+        leases, refs = [], []
+        for branch, (previous, target) in changes.items():
+            self.git("merge-base", "--is-ancestor", previous, target)
+            leases.append(f"--force-with-lease=refs/heads/{branch}:{previous}")
+            refs.append(f"{target}:refs/heads/{branch}")
+        atomic = ["--atomic"] if len(changes) > 1 else []
+        self.git("push", *atomic, *leases, self.remote, *refs)
+
     def push_main(self, candidate, old_main, verified_refs):
         if not old_main:
             raise RuntimeError("Missing main branch")
@@ -371,12 +384,30 @@ class Publisher:
             raise RuntimeError("Missing verified release branches")
         self.obtain(stable)
         self.obtain(lkg)
+        verified_refs = {"stable": stable, "last-known-good": lkg}
         try:
             validate("stable", stable)
-        except Exception as exc:
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            report.update(stable_preflight="READBACK_UNAVAILABLE", stable_preflight_error=str(exc))
+            raise
+        except (ValueError, KeyError, RuntimeError, subprocess.CalledProcessError) as exc:
             report["stable_preflight_error"] = str(exc)
+            self.require_refs(verified_refs)
+            try:
+                validate(stable, stable)
+            except (OSError, subprocess.TimeoutExpired) as immutable_error:
+                report.update(stable_preflight="READBACK_UNAVAILABLE", stable_immutable_error=str(immutable_error))
+                raise
+            except (ValueError, KeyError, RuntimeError, subprocess.CalledProcessError) as immutable_error:
+                report["stable_immutable_error"] = str(immutable_error)
+            else:
+                # A healthy immutable revision must not be replaced because an alias is stale.
+                report["stable_preflight"] = "AWAITING_ALIAS_READBACK"
+                validate("stable", stable)
+                self.require_refs(verified_refs)
+                report["stable_preflight"] = "PASS"
+                return verified_refs
         else:
-            verified_refs = {"stable": stable, "last-known-good": lkg}
             self.require_refs(verified_refs)
             report["stable_preflight"] = "PASS"
             return verified_refs
@@ -385,7 +416,7 @@ class Publisher:
         validate(lkg, lkg)
         self.require_refs({"stable": stable, "last-known-good": lkg})
         recovered = self.commit_tree(self.tree(lkg), [stable], f"recover: last verified release {lkg}")
-        self.git("push", self.remote, f"{recovered}:refs/heads/stable")
+        self.advance_release_refs({"stable": (stable, recovered)})
         validate("stable", lkg)
         verified_refs = {"stable": recovered, "last-known-good": lkg}
         self.require_refs(verified_refs)
@@ -410,6 +441,7 @@ class Publisher:
         report.update(candidate=candidate, previous_stable=old_stable, previous_main=old_main)
         promoted = old_stable
         active_lkg = old_lkg
+        checking_promoted = False
         try:
             self.require_refs({"main": old_main, **verified_refs})
             # Main is intentionally the development/candidate branch. It remains
@@ -424,16 +456,22 @@ class Publisher:
                     self.tree(candidate), [old_stable, candidate],
                     f"release: verified candidate {candidate}",
                 )
-                self.git(
-                    "push", "--atomic", self.remote,
-                    f"{old_stable}:refs/heads/last-known-good",
-                    f"{promoted}:refs/heads/stable",
-                )
+                self.advance_release_refs({"last-known-good": (old_lkg, old_stable), "stable": (old_stable, promoted)})
                 active_lkg = old_stable
             else:
                 report["stable_noop"] = "UNCHANGED_RELEASE_CONTENT"
             report["stable_revision"] = promoted
-            validate_published("stable", "stable", promoted)
+            checking_promoted = promoted != old_stable
+            try:
+                validate_published("stable", "stable", promoted)
+            except PublishedArtifactMismatch as mismatch:
+                if not checking_promoted:
+                    raise
+                self.require_refs({"stable": promoted, "last-known-good": active_lkg})
+                validate_published(promoted, "stable_immutable", promoted)
+                report["stable_immutable_validation"] = "PASS"
+                raise AliasReadbackPending("Stable URL still differs from the verified revision") from mismatch
+            checking_promoted = False
             # Once published, a newer development commit does not invalidate the
             # exact stable content just verified. Never roll back a good release
             # merely because an unrelated main update finished in the meantime.
@@ -448,6 +486,14 @@ class Publisher:
             return promoted
         except Exception as exc:
             report.update(result="FAILED", error=str(exc))
+            if checking_promoted and isinstance(exc, (OSError, subprocess.TimeoutExpired)):
+                report["rollback"] = "DEFERRED_READBACK_UNAVAILABLE"
+                self.require_refs({"stable": promoted, "last-known-good": active_lkg})
+                raise
+            if isinstance(exc, AliasReadbackPending):
+                report["rollback"] = "DEFERRED_ALIAS_READBACK"
+                self.require_refs({"stable": promoted, "last-known-good": active_lkg})
+                raise
             if promoted != old_stable:
                 try:
                     current = self.remote_ref("stable")
@@ -459,7 +505,7 @@ class Publisher:
                             self.tree(old_stable), [promoted],
                             f"rollback: restore verified {old_stable}",
                         )
-                        self.git("push", self.remote, f"{rollback}:refs/heads/stable")
+                        self.advance_release_refs({"stable": (promoted, rollback)})
                         report["rollback_refs_restored"] = True
                         report["rollback"] = "RESTORED_VERIFICATION_PENDING"
                         restored = rollback
@@ -484,6 +530,14 @@ class Publisher:
             raise
 
 
+class PublishedArtifactMismatch(ValueError):
+    """The published file was absent or its bytes differ from the validated digest."""
+
+
+class AliasReadbackPending(RuntimeError):
+    """The immutable release passed validation while its branch URL still differs."""
+
+
 def downloaded_rules(root, revision, expected, get=fetch, max_wait=420, pause=time.sleep):
     """Verify actual published content against locally validated immutable hashes."""
     if revision != "stable" and not re.fullmatch(r"[a-f0-9]{40}", revision):
@@ -505,8 +559,11 @@ def downloaded_rules(root, revision, expected, get=fetch, max_wait=420, pause=ti
         # with query strings. Allow bounded convergence, never accept old/mixed
         # bytes as the new release and never weaken the expected digest.
         waiting = False
+        last_mismatch = None
         while True:
             if time.monotonic() >= deadline:
+                if last_mismatch is not None:
+                    raise last_mismatch
                 raise TimeoutError(f'Published artifact readback deadline exhausted: {path}')
             try:
                 url = prefix + path + '?verified=' + digest[:16]
@@ -514,11 +571,18 @@ def downloaded_rules(root, revision, expected, get=fetch, max_wait=420, pause=ti
                 if time.monotonic() >= deadline:
                     raise TimeoutError(f'Published artifact readback deadline exhausted: {path}')
                 if sha256(data) != digest:
-                    raise ValueError(f"Published artifact mismatch: {path}")
+                    raise PublishedArtifactMismatch(f"Published artifact mismatch: {path}")
                 break
-            except (OSError, ValueError):
+            except (OSError, ValueError) as exc:
+                if isinstance(exc, urllib.error.HTTPError) and exc.code in {404, 410}:
+                    exc = PublishedArtifactMismatch(f"Published artifact missing (HTTP {exc.code}): {path}")
+                elif isinstance(exc, ValueError) and not isinstance(exc, PublishedArtifactMismatch):
+                    exc = PublishedArtifactMismatch(f"Published content rejected for {path}: {exc}")
+                last_mismatch = exc if isinstance(exc, PublishedArtifactMismatch) else None
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
+                    if last_mismatch is not None:
+                        raise last_mismatch
                     raise
                 if not waiting:
                     print(f"Waiting for raw/CDN convergence: {path}", flush=True)

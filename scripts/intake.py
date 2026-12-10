@@ -6,13 +6,15 @@ import concurrent.futures
 import html
 import json
 import re
+import time
 import urllib.error
 from datetime import datetime, timezone
 from urllib.parse import urljoin, urlsplit
 from html.parser import HTMLParser
 
-from source_http import fetch as standard_fetch
-from rules import ROOT, Rule, read_json, json_text, sha256, parse_v2fly, excluded_by_source_metadata
+from source_http import fetch as standard_fetch, fetch_timeout
+from source_health import recent_success, saved_observation, transient_fetch_error
+from rules import ROOT, Rule, read_json, json_text, sha256, parse_v2fly, excluded_by_source_metadata, selection_files
 
 # Partial-label wildcards must not be truncated into broader parent domains.
 DOMAIN_TOKEN = re.compile(
@@ -89,10 +91,22 @@ def visible_sections(content, names):
     return "\n".join(sorted(set(selected)))
 
 
+def extraction_scope(source):
+    scope = {key: source[key] for key in ("id", "vendor", "url", "format", "min_hosts")}
+    for key in ("sections", "required_hosts", "redirect_hosts"):
+        scope[key] = sorted(source.get(key, []))
+    return sha256(json_text(scope).encode())
+
+
+def facts_digest(doc):
+    return sha256(json_text([doc["extraction_scope"], sorted(doc["rules"])]).encode())
+
+
 def validate_document(source, doc):
     """Apply the same identity/shape contract to fresh and retained official facts."""
     if (not isinstance(doc, dict) or doc.get("url") != source["url"]
             or doc.get("vendor") != source["vendor"] or doc.get("extractor") != 1
+            or doc.get("extraction_scope") != extraction_scope(source)
             or not isinstance(doc.get("document_sha256"), str)
             or not re.fullmatch(r"[a-f0-9]{64}", doc["document_sha256"])):
         raise ValueError("Invalid official document identity or digest")
@@ -135,16 +149,18 @@ def extract_document(source, payload):
         "document_sha256": sha256(text.encode()),
         "rules": sorted(rules),
         "extractor": 1,
+        "extraction_scope": extraction_scope(source),
     })
 
 
 def fetch_official(source, fetch, *, diagnostics=None):
     diagnostics = diagnostics if diagnostics is not None else []
     pinned_openai = source['url'] == 'https://help.openai.com/en/articles/9247338'
+    deadline = time.monotonic() + 75
     try:
         if fetch is standard_fetch:
-            data = fetch(source['url'], diagnostics=diagnostics,
-                         allowed_hosts={'help.openai.com'} if pinned_openai else None)
+            hosts = {urlsplit(source['url']).hostname, *source.get('redirect_hosts', [])}
+            data = fetch(source['url'], deadline=deadline, diagnostics=diagnostics, allowed_hosts=hosts)
             return data, 'standard-https'
         return fetch(source["url"]), "standard-https"
     except urllib.error.HTTPError as exc:
@@ -167,13 +183,20 @@ def fetch_official(source, fetch, *, diagnostics=None):
             chunks, size = [], 0
             def receive(chunk):
                 nonlocal size
+                fetch_timeout(deadline)
                 size += len(chunk)
                 if size > 4_000_000:
                     raise ValueError('Oversized official document')
                 chunks.append(chunk)
-            response = requests.get(current, impersonate='chrome', timeout=30,
-                                    allow_redirects=False, content_callback=receive)
             try:
+                response = requests.get(current, impersonate='chrome', timeout=fetch_timeout(deadline, 30),
+                                        allow_redirects=False, content_callback=receive)
+            except OSError as exc:
+                if isinstance(exc, getattr(getattr(requests, "exceptions", None), "SSLError", ())):
+                    raise ValueError("Official HTTPS certificate or TLS handshake rejected") from exc
+                raise
+            try:
+                fetch_timeout(deadline)
                 status = response.status_code
                 location = getattr(response, 'headers', {}).get('Location')
                 diagnostics.append(dict(url=current, status=status, location=location, transport='browser-compatible-https',
@@ -184,6 +207,9 @@ def fetch_official(source, fetch, *, diagnostics=None):
                     current = urljoin(current, location)
                     diagnostics[-1]['target'] = current
                     continue
+                if status >= 400:
+                    raise urllib.error.HTTPError(current, status, "Official document unavailable",
+                                                 getattr(response, "headers", {}), None)
                 response.raise_for_status()
                 if status != 200 or not size:
                     raise ValueError('Unexpected official response: HTTP '+str(status))
@@ -199,8 +225,9 @@ def fetch_official(source, fetch, *, diagnostics=None):
         raise error from exc
 
 
-def refresh_official(root, fetch):
+def refresh_official(root, fetch, *, now=None):
     """Refresh each official fact source independently; retain last-valid data on failure."""
+    now = now or datetime.now(timezone.utc)
     state = read_json(root / "sources/official-state.json")
     if not isinstance(state, dict) or state.get("schema") != 1 or not isinstance(state.get("documents"), dict):
         raise ValueError("Invalid official state structure")
@@ -209,14 +236,16 @@ def refresh_official(root, fetch):
     report = {"sources": {}, "review_required": []}
     sources = read_json(root / "sources/official.json")["sources"]
     for source in sources:
-        previous_observation = state.get('observations', {}).get(source['id'])
-        if (isinstance(previous_observation, dict) and previous_observation.get('url') == source['url']
-                and previous_observation.get('vendor') == source['vendor']):
-            observations[source['id']] = previous_observation
+        previous_observation = saved_observation(state.get('observations'), source['id'])
         try:
-            updated["documents"][source["id"]] = validate_document(source, state["documents"].get(source["id"]))
+            doc = validate_document(source, state["documents"].get(source["id"]))
         except ValueError:
-            pass  # A fresh response can repair it; an invalid baseline cannot be retained.
+            continue
+        updated["documents"][source["id"]] = doc
+        if (previous_observation.get('url') == source['url']
+                and previous_observation.get('vendor') == source['vendor']
+                and previous_observation.get('facts_sha256') == facts_digest(doc)):
+            observations[source['id']] = previous_observation
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
         jobs = {}
         for source in sources:
@@ -236,8 +265,9 @@ def refresh_official(root, fetch):
                 # The current document hash remains visible in this run report.
                 if facts_changed:
                     updated["documents"][source["id"]] = doc
-                stamp = datetime.now(timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z')
-                observations[source['id']] = {'last_success_at': stamp, 'url': source['url'], 'vendor': source['vendor']}
+                stamp = now.isoformat(timespec='seconds').replace('+00:00', 'Z')
+                observations[source['id']] = {'last_success_at': stamp, 'url': source['url'],
+                                              'vendor': source['vendor'], 'facts_sha256': facts_digest(doc)}
                 report["sources"][source["id"]] = {
                     "status": "fresh",
                     "changed": facts_changed,
@@ -257,6 +287,10 @@ def refresh_official(root, fetch):
                     'last_success_at': observations.get(source['id'], {}).get('last_success_at'),
                     'diagnostics': diagnostics,
                 }
+                if (source["id"] in updated["documents"] and transient_fetch_error(exc)
+                        and recent_success(report["sources"][source["id"]]["last_success_at"], now)):
+                    report["sources"][source["id"]]["action"] = "retry-next-sync"
+                    continue
                 report["review_required"].append({
                     "source_id": source["id"],
                     "source": source["url"],
@@ -360,26 +394,27 @@ def analyze_selected_sources(root, data, production_entries):
         if source not in vendors[vendor].get("select", {}):
             raise ValueError(f"Selection radar must reference a mixed selected source: {vendor}/{source}")
         wanted, seen, found = set(watch["sections"]), set(), set()
-        section = None
-        for line in (data / source).read_text(encoding="utf-8").splitlines():
-            if watch.get("stop_at_blank") and not line.strip():
-                section = None
-            elif line.startswith("# ") and not line.startswith("# https://"):
-                section = line[2:].strip()
+        for filename in selection_files(catalog, source):
+            section = None
+            for line in (data / filename).read_text(encoding="utf-8").splitlines():
+                if watch.get("stop_at_blank") and not line.strip():
+                    section = None
+                elif line.startswith("# ") and not line.startswith("# https://"):
+                    section = line[2:].strip()
+                    if section in wanted:
+                        seen.add(section)
                 if section in wanted:
-                    seen.add(section)
-            if section in wanted:
-                for rule, attrs in parse_v2fly(line):
-                    if isinstance(rule, Rule) and not excluded_by_source_metadata(attrs):
-                        found.add((section, rule))
-        for section, rule in sorted(found):
+                    for rule, attrs in parse_v2fly(line):
+                        if isinstance(rule, Rule) and not excluded_by_source_metadata(attrs):
+                            found.add((filename, section, rule))
+        for filename, section, rule in sorted(found):
             if rule.text in patches.get("drop", {}).get(vendor, {}):
                 continue
             if not covered_by_vendor(rule, vendor, production_entries):
-                pending.append({"vendor": vendor, "source": f"v2fly:data/{source}",
+                pending.append({"vendor": vendor, "source": f"v2fly:data/{filename}",
                                 "section": section, "rule": rule.text,
                                 "reason": "selected-product-uncovered-domain"})
-        if seen != wanted:
+        if not seen or (seen != wanted and not watch.get("alternative_headings")):
             pending.append({"vendor": vendor, "source": f"v2fly:data/{source}",
                             "section": ", ".join(sorted(wanted - seen)),
                             "reason": "selected-product-section-drift"})

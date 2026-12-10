@@ -1,5 +1,15 @@
 {
   "pending": [],
   "retained": [],
-  "schema": 1
+  "schema": 1,
+  "source_observations": {
+    "openai_voice": {
+      "last_success_at": "2026-12-10T01:47:53+00:00",
+      "sha256": "765c77d73864dfd0b94cb46c0ad05c471f68df8650bf54fb4e3fd8f62589fb3a"
+    },
+    "v2fly": {
+      "last_success_at": "2026-12-10T01:47:53+00:00",
+      "sha256": "cead02e799aadbf9e3c763e11f064a1d93b987de40db1c89ac2280a77739df20"
+    }
+  }
 }

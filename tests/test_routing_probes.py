@@ -1,5 +1,7 @@
 """Routing probes must cover IP boundaries and classify touching networks correctly."""
+import ipaddress
 import json
+import random
 import sys
 import tempfile
 import unittest
@@ -12,6 +14,25 @@ from verify_mihomo import voice_probe_cases
 
 
 class VoiceProbeTests(unittest.TestCase):
+    def test_overlapping_and_sparse_boundaries_match_membership_in_the_full_union(self):
+        rng = random.Random(42)
+        networks = set()
+        for base, first_prefix in (("8.8.0.0", 24), ("2606:4700::", 120)):
+            addr = ipaddress.ip_address(base)
+            for _ in range(90):
+                networks.add(ipaddress.ip_network((addr + rng.randrange(8192),
+                                                   rng.randint(first_prefix, first_prefix + 8)), strict=False))
+        expected = {}
+        for net in networks:
+            for addr in (net.network_address - 1, net.network_address, net.broadcast_address, net.broadcast_address + 1):
+                expected[str(addr)] = any(addr in n for n in networks)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            rows = [f"IP-CIDR{'6' if n.version == 6 else ''},{n},no-resolve" for n in networks]
+            (root / "voice.yaml").write_text("payload:\n" + "".join("  - " + json.dumps(r) + "\n" for r in rows))
+            manifest = {"bundles": {"openai-voice-ip": {"mihomo": {"path": "voice.yaml"}}}}
+            self.assertEqual(dict(voice_probe_cases(root, manifest, True)), expected)
+
     def test_every_network_boundary_with_adjacent_cidrs_and_ipv6(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)

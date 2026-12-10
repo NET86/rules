@@ -2,7 +2,9 @@
 
 ## 生产授权
 
-域名主要来自 [V2Fly](https://github.com/v2fly/domain-list-community)：`catalog.sources` 授权专用文件中直接写出的规则，include 不继承授权；混合文件仅采用 `catalog.select` 指定域名的直接规则，同域名的多种匹配类型按上游并集处理，逐条过滤排除项。人工补充写入 `patches.add`，必须附 HTTPS 证据和理由。引用已接入 `official.json` 的补丁会持续核对证据覆盖；失去覆盖仅触发复核，不自动撤销人工授权。未接入的引用仍需人工维护。
+域名主要来自 V2Fly。`catalog.sources` 授权专用文件中直接写出的规则。混合文件通过 `catalog.select` 逐条指定域名和匹配类型。只有同一条规则直接出现在列明的文件或文件组内才可采用，include 不继承授权。[V2Fly 来源](https://github.com/v2fly/domain-list-community)
+
+人工补充写入 `patches.add`，必须附 HTTPS 证据和理由。引用已接入 `official.json` 的补丁会持续核对证据覆盖；失去覆盖仅触发复核，不自动撤销人工授权。未接入的引用仍需人工维护。
 
 规则按服务归属分组，不保证服务器地域或直连可用。V2Fly 的 `@ads` / `@telemetry` 属非生产标记，永不作为授权；审核过的 `@cn` / 旧 `@!cn` 仅作地区描述，不改变规则类型；**其他 `@标签` 必须隔离并列出厂商、规则、来源及标签，审核后才允许通过白名单**。退役冻结范围见[维护说明](MAINTAINING.md)，已有验证基线保留；多模型共用的云 API 不按模型名自动归类，专用 API、下载与产物主机须按官方资料精确补入。
 
@@ -20,7 +22,7 @@ Google 范围为 Gemini、AI Studio、NotebookLM。GitHub Copilot 解析官方�
 
 Cursor 登录使用 `accounts.spacexsi.com` 和登录指南列出的三个认证主机，均按精确域名匹配。网络文档仍列出过渡用的 `accounts.x.ai`，规则已撤销此前的 `accounts.spacex.ai`。桌面端同步技能和代理文件使用官方列出的两个精确 S3 桶地址。[Cursor 登录指南](https://cursor.com/help/troubleshooting/sign-in-domains#minimum-hosts) · [Cursor 网络配置](https://cursor.com/docs/enterprise/network-configuration)
 
-Qwen 的 `qwen.ai`、`qwenlm.ai` 从 V2Fly 的 `category-ai-!cn` 显式选取，其余五项继续从 `category-ai-cn` 选取。两个域名仍属于本项目的 Qwen 和 `ai-cn` 订阅。新分类文件中，`# Qwen` 标题后的第一个空行标志着该产品清单结束。[上游迁移记录](https://github.com/v2fly/domain-list-community/pull/4422)
+Qwen 的七条授权规则可随上游在 `category-ai-cn` 与 `category-ai-!cn` 之间迁移，订阅始终归入 Qwen 和 `ai-cn`。同步记录规则实际所在文件。补缺检查看两个文件中的“通义千问”和“Qwen”区段，至少应找到一个标题，每段到首个空行结束。[上游迁移记录](https://github.com/v2fly/domain-list-community/pull/4422)
 
 Cursor 的独立订阅沿用精确认证主机，`grok.com` 根域由 Grok 订阅覆盖。Claude 文档列出的 `hcaptcha.com` 及其通配符用于共享登录验证，`cdn.plot.ly` 用于加载图表库。这些依赖按共享服务策略排除，使用独立防火墙白名单时仍应按官方文档配置。[Cursor 登录主机](https://cursor.com/help/troubleshooting/sign-in-domains#minimum-hosts) · [Claude 网络配置](https://code.claude.com/docs/en/network-config)
 

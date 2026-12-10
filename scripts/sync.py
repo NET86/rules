@@ -10,10 +10,12 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
 from source_http import fetch
+from source_health import recent_success, saved_observation, transient_fetch_error
 from source_snapshot import VOICE_URL, snapshot_from_repo, stabilize_lock
 from automation import effective_entries, reconcile
 from intake import analyze_official, analyze_selected_sources, refresh_official
@@ -67,15 +69,17 @@ def voice_change_problem(before, after):
     return None
 
 
-def fetch_voice(root: Path):
+def fetch_voice(root: Path, failure=None):
     try:
-        payload = fetch(VOICE_URL)
+        payload = fetch(VOICE_URL, allowed_hosts={"openai.com"}, deadline=time.monotonic() + 75)
         voice_rules(json.loads(payload))
         snapshot = root / "sources/snapshot"
         verify_snapshot(snapshot)
         previous = (snapshot / "openai-voice.json").read_bytes()
         problem = voice_change_problem(json.loads(previous), json.loads(payload))
         if problem:
+            if failure is not None:
+                failure.update(transient=False, detail=problem)
             print(f"WARNING: {problem}; keeping verified last-good voice IPs pending review")
             return previous, "retained-suspicious-change"
         return payload, "fresh"
@@ -85,6 +89,8 @@ def fetch_voice(root: Path):
         payload = (snapshot / "openai-voice.json").read_bytes()
         voice_rules(json.loads(payload))
         detail = str(exc)[:200]
+        if failure is not None:
+            failure.update(transient=transient_fetch_error(exc), detail=detail)
         print(f"WARNING: official voice update rejected ({type(exc).__name__}: {detail!r}); "
               "keeping verified last-good voice IPs")
         return payload, "retained-last-good"
@@ -105,6 +111,26 @@ def commit_stage(root: Path, snapshot: Path, files):
         target = destination / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes((snapshot / relative).read_bytes())
+
+
+def record_source_health(state, report, previous, identities, failures, now):
+    observations = {}
+    for source, digest in identities.items():
+        observation = saved_observation(previous.get("source_observations"), source)
+        if observation.get("sha256") != digest:
+            observation = {}
+        if report["source_health"][source] == "fresh":
+            observation = {"sha256": digest, "last_success_at": now.isoformat(timespec="seconds")}
+        if observation:
+            observations[source] = observation
+        if source in failures:
+            transient, row = failures[source]
+            if transient and recent_success(observation.get("last_success_at"), now):
+                report.setdefault("retry_next_sync", []).append(dict(row, source_id=source))
+            else:
+                report["review_required"].append(row)
+    if observations:
+        state["source_observations"] = observations
 
 
 def affected_retirement_keys(previous_manifest, source_issues):
@@ -161,18 +187,21 @@ def main():
             official_state, official_fetch_report = refresh_official(ROOT, fetch)
             repo = args.source_repo.resolve() if args.source_repo else stage / "v2fly-repo"
             snapshot = stage / "snapshot"
-            voice, voice_status = (args.voice_file.read_bytes(), "reviewed-local-input") if args.voice_file else fetch_voice(ROOT)
+            voice_failure = {}
+            voice, voice_status = (args.voice_file.read_bytes(), "reviewed-local-input") if args.voice_file else fetch_voice(ROOT, voice_failure)
             catalog = read_json(ROOT / "sources/catalog.json")
             patches = read_json(ROOT / "sources/patches.json")
             contracts = read_json(ROOT / "sources/semantic-contracts.json")
-            v2fly_errors = []
+            failures = {}
             v2fly_fresh = True
+            cloning = not args.source_repo
             try:
                 if not args.source_repo:
                     subprocess.run(
                         ["git", "clone", "--depth", "1", "https://github.com/v2fly/domain-list-community.git", str(repo)],
                         check=True, timeout=180,
                     )
+                    cloning = False
                 snapshot_from_repo(repo, snapshot, catalog, voice)
                 verify_snapshot(snapshot)
             except (OSError, ValueError, subprocess.SubprocessError) as exc:
@@ -186,9 +215,15 @@ def main():
                 lock = read_json(snapshot / "lock.json")
                 lock["sha256"]["openai-voice.json"] = sha256((snapshot / "openai-voice.json").read_bytes())
                 (snapshot / "lock.json").write_text(json_text(lock), encoding="utf-8", newline="\n")
-                v2fly_errors.append({
+                detail = str(exc)[:200]
+                if cloning and isinstance(exc, subprocess.CalledProcessError):
+                    detail = f"Git clone exited with status {exc.returncode}"
+                elif cloning and isinstance(exc, subprocess.TimeoutExpired):
+                    detail = "Git clone timed out"
+                failures["v2fly"] = (cloning, {
                     "source_id": "v2fly", "reason": "v2fly-unavailable-or-license-changed",
-                    "error_type": type(exc).__name__, "action": "Retained verified snapshot; deletion observations frozen",
+                    "error_type": type(exc).__name__, "error_detail": detail,
+                    "action": "Retained verified snapshot; deletion observations frozen",
                 })
             stabilize_lock(ROOT, snapshot)
 
@@ -198,10 +233,11 @@ def main():
             previous = read_json(ROOT / "rules/manifest.json") if (ROOT / "rules/manifest.json").exists() else {}
             unhealthy_keys = affected_retirement_keys(previous, selection_issues + attribute_issues)
             previous_state = read_json(ROOT / "sources/automation-state.json")
+            now = datetime.now(timezone.utc)
             state, report = reconcile(
                 entries, previous, catalog, patches, previous_state,
                 read_json(ROOT / "sources/automation.json"),
-                today=datetime.now(timezone.utc).date(),
+                today=now.date(),
                 allow_removals=args.allow_reviewed_removals,
                 contracts=contracts,
                 source_observation_healthy=v2fly_fresh,
@@ -224,13 +260,19 @@ def main():
             report["official_radar"] = official_radar
             report["selection_radar"] = analyze_selected_sources(ROOT, snapshot / "v2fly", matcher_entries)
             if voice_status not in {"fresh", "reviewed-local-input"}:
-                report["review_required"].append({
+                failures["openai_voice"] = (voice_failure.get("transient", False), {
                     "reason": "official-voice-suspicious-change" if voice_status == "retained-suspicious-change" else "official-voice-fetch-unavailable",
                     "source": VOICE_URL,
+                    "error_detail": voice_failure.get("detail", ""),
                     "action": "Verified last-good IPs retained; domain updates continue; clears on a normal response or a reviewed --voice-file baseline",
                 })
+            lock = read_json(snapshot / "lock.json")
+            v2fly_files = {p: digest for p, digest in lock["sha256"].items() if p != "openai-voice.json"}
+            identities = {"openai_voice": lock["sha256"]["openai-voice.json"],
+                          "v2fly": sha256(json_text(v2fly_files).encode())}
+            record_source_health(state, report, previous_state, identities, failures, now)
             report["review_required"].extend(
-                official_fetch_report["review_required"] + v2fly_errors + selection_issues + attribute_issues
+                official_fetch_report["review_required"] + selection_issues + attribute_issues
                 + official_radar["review_required"] + report["selection_radar"]
             )
             (work / "sync-report.json").write_text(json_text(report), encoding="utf-8", newline="\n")
