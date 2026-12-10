@@ -284,16 +284,24 @@ class IntakeTests(unittest.TestCase):
             self.assertFalse(intake.analyze_official(root, {"documents": {"fixture": dict(source, rules=[])}}, production)["review_required"])
 
     def test_all_official_failures_preserve_baselines(self):
-        before = rules.read_json(rules.ROOT / "sources/official-state.json")
+        stamp = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        ids = {"one", "two"}
+        sources = [{"id": id_, "vendor": id_, "url": f"https://{id_}.example.org",
+                    "format": "html", "sections": ["Network"], "required_hosts": ["api.example.org"],
+                    "min_hosts": 1} for id_ in sorted(ids)]
         def fail(url):
             raise OSError("offline")
-        successes = [datetime.fromisoformat(row["last_success_at"].replace("Z", "+00:00"))
-                     for row in before.get("observations", {}).values()]
-        expired = max(successes, default=datetime(2026, 1, 1, tzinfo=timezone.utc)) + timedelta(days=1)
-        after, report = intake.refresh_official(rules.ROOT, fail, now=expired)
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "sources").mkdir()
+            (root / "sources/official.json").write_text(json.dumps({"sources": sources}))
+            cache = root / "sources/official-state.json"
+            cache.write_text(json.dumps({"schema": 1, "documents": {}}))
+            before, _ = intake.refresh_official(root, lambda _: b"<h2>Network</h2>api.example.org", now=stamp)
+            cache.write_text(json.dumps(before))
+            after, report = intake.refresh_official(root, fail, now=stamp + timedelta(days=1))
         self.assertEqual(before, after)
-        expected = {s["id"] for s in rules.read_json(rules.ROOT / "sources/official.json")["sources"]}
-        self.assertEqual({row["source_id"] for row in report["review_required"]}, expected)
+        self.assertEqual({row["source_id"] for row in report["review_required"]}, ids)
         self.assertTrue(all(row["error_detail"] == "offline" for row in report["review_required"]))
 
     def test_official_wording_only_change_does_not_mutate_fact_baseline(self):

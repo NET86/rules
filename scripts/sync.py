@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from source_http import fetch
-from source_health import recent_success, transient_fetch_error
+from source_health import recent_success, saved_observation, transient_fetch_error
 from source_snapshot import VOICE_URL, snapshot_from_repo, stabilize_lock
 from automation import effective_entries, reconcile
 from intake import analyze_official, analyze_selected_sources, refresh_official
@@ -116,8 +116,8 @@ def commit_stage(root: Path, snapshot: Path, files):
 def record_source_health(state, report, previous, identities, failures, now):
     observations = {}
     for source, digest in identities.items():
-        observation = previous.get("source_observations", {}).get(source, {})
-        if not isinstance(observation, dict) or observation.get("sha256") != digest:
+        observation = saved_observation(previous.get("source_observations"), source)
+        if observation.get("sha256") != digest:
             observation = {}
         if report["source_health"][source] == "fresh":
             observation = {"sha256": digest, "last_success_at": now.isoformat(timespec="seconds")}

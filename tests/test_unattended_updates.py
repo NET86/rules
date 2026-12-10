@@ -30,7 +30,7 @@ class SourceHealthTests(unittest.TestCase):
             config = sources / "official.json"
             config.write_text(json.dumps({"sources": [source]}))
             cache = sources / "official-state.json"
-            cache.write_text(json.dumps({"schema": 1, "documents": {}}))
+            cache.write_text(json.dumps({"schema": 1, "documents": {}, "observations": None}))
             def online(url):
                 return b"<h2>Hosts</h2>api.example.org"
             def offline(url):
@@ -73,7 +73,7 @@ class SourceHealthTests(unittest.TestCase):
             state, report = {}, {"source_health": dict.fromkeys(current, status), "review_required": []}
             sync.record_source_health(state, report, old_state, current, failures, self.now + timedelta(hours=hours))
             return state, report
-        good, _ = record({}, "fresh", 0, {})
+        good, _ = record({"source_observations": []}, "fresh", 0, {})
         failure = {k: (True, {"source_id": k, "reason": "offline"}) for k in ids}
         for hours, review in ((-1, True), (6, False), (12, True)):
             with self.subTest(hours=hours):

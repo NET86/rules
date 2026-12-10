@@ -7,6 +7,11 @@ import urllib.error
 from source_http import RETRYABLE_HTTP_STATUSES
 
 
+def saved_observation(table, source):
+    row = table.get(source) if isinstance(table, dict) else None
+    return row if isinstance(row, dict) else {}
+
+
 def recent_success(stamp, now):
     if not isinstance(stamp, str):
         return False

@@ -13,7 +13,7 @@ from urllib.parse import urljoin, urlsplit
 from html.parser import HTMLParser
 
 from source_http import fetch as standard_fetch, fetch_timeout
-from source_health import recent_success, transient_fetch_error
+from source_health import recent_success, saved_observation, transient_fetch_error
 from rules import ROOT, Rule, read_json, json_text, sha256, parse_v2fly, excluded_by_source_metadata, selection_files
 
 # Partial-label wildcards must not be truncated into broader parent domains.
@@ -236,13 +236,13 @@ def refresh_official(root, fetch, *, now=None):
     report = {"sources": {}, "review_required": []}
     sources = read_json(root / "sources/official.json")["sources"]
     for source in sources:
-        previous_observation = state.get('observations', {}).get(source['id'])
+        previous_observation = saved_observation(state.get('observations'), source['id'])
         try:
             doc = validate_document(source, state["documents"].get(source["id"]))
         except ValueError:
             continue
         updated["documents"][source["id"]] = doc
-        if (isinstance(previous_observation, dict) and previous_observation.get('url') == source['url']
+        if (previous_observation.get('url') == source['url']
                 and previous_observation.get('vendor') == source['vendor']
                 and previous_observation.get('facts_sha256') == facts_digest(doc)):
             observations[source['id']] = previous_observation
