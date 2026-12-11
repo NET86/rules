@@ -7,6 +7,7 @@ import tempfile
 import types
 import unittest
 import urllib.error
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -283,13 +284,24 @@ class IntakeTests(unittest.TestCase):
             self.assertFalse(intake.analyze_official(root, {"documents": {"fixture": dict(source, rules=[])}}, production)["review_required"])
 
     def test_all_official_failures_preserve_baselines(self):
-        before = rules.read_json(rules.ROOT / "sources/official-state.json")
+        stamp = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        ids = {"one", "two"}
+        sources = [{"id": id_, "vendor": id_, "url": f"https://{id_}.example.org",
+                    "format": "html", "sections": ["Network"], "required_hosts": ["api.example.org"],
+                    "min_hosts": 1} for id_ in sorted(ids)]
         def fail(url):
             raise OSError("offline")
-        after, report = intake.refresh_official(rules.ROOT, fail)
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "sources").mkdir()
+            (root / "sources/official.json").write_text(json.dumps({"sources": sources}))
+            cache = root / "sources/official-state.json"
+            cache.write_text(json.dumps({"schema": 1, "documents": {}}))
+            before, _ = intake.refresh_official(root, lambda _: b"<h2>Network</h2>api.example.org", now=stamp)
+            cache.write_text(json.dumps(before))
+            after, report = intake.refresh_official(root, fail, now=stamp + timedelta(days=1))
         self.assertEqual(before, after)
-        expected = {s["id"] for s in rules.read_json(rules.ROOT / "sources/official.json")["sources"]}
-        self.assertEqual({row["source_id"] for row in report["review_required"]}, expected)
+        self.assertEqual({row["source_id"] for row in report["review_required"]}, ids)
         self.assertTrue(all(row["error_detail"] == "offline" for row in report["review_required"]))
 
     def test_official_wording_only_change_does_not_mutate_fact_baseline(self):
@@ -857,19 +869,83 @@ class ReleaseTests(unittest.TestCase):
         called = []
         def validate(ref, expected):
             called.append((ref, expected))
-            if len(called) == 1:
+            if ref in {"stable", self.candidate} and expected == self.candidate:
                 raise ValueError("invalid or interrupted stable publication")
         verified_refs = self.publisher.recover_stable(validate, self.report)
         self.assertEqual(self.publisher.tree(self.publisher.remote_ref("stable")), self.publisher.tree(self.old))
         self.assertEqual(verified_refs, {"stable": self.publisher.remote_ref("stable"), "last-known-good": self.old})
         self.assertEqual(self.report["stable_preflight"], "AUTOMATICALLY_RECOVERED")
-        self.assertEqual(called[1], (self.old, self.old))
+        self.assertEqual(called[:3], [("stable", self.candidate), (self.candidate, self.candidate),
+                                     (self.old, self.old)])
 
     def test_total_raw_outage_does_not_replace_stable(self):
         def fail(*args):
             raise OSError("raw service unavailable")
         with self.assertRaises(OSError):
             self.publisher.recover_stable(fail, self.report)
+        self.assertEqual(self.publisher.remote_ref("stable"), self.old)
+
+    def test_alias_timeout_preserves_a_newer_healthy_stable(self):
+        self.git("push", "origin", f"{self.candidate}:stable")
+        def validate(ref, expected):
+            if ref == "stable":
+                raise TimeoutError("raw unavailable")
+        with self.assertRaises(TimeoutError):
+            self.publisher.recover_stable(validate, self.report)
+        self.assertEqual(self.report["stable_preflight"], "READBACK_UNAVAILABLE")
+        self.assertEqual(self.publisher.remote_ref("stable"), self.candidate)
+        self.assertEqual(self.publisher.remote_ref("last-known-good"), self.old)
+
+    def test_stale_alias_converges_without_restoring_old_rules(self):
+        self.git("push", "origin", f"{self.candidate}:stable")
+        calls = []
+        def validate(ref, expected):
+            calls.append(ref)
+            if len(calls) == 1:
+                raise release.PublishedArtifactMismatch("stale CDN bytes")
+        verified = self.publisher.recover_stable(validate, self.report)
+        self.assertEqual(calls, ["stable", self.candidate, "stable"])
+        self.assertEqual(verified, {"stable": self.candidate, "last-known-good": self.old})
+        self.assertEqual(self.report["stable_preflight"], "PASS")
+
+    def test_promotion_timeout_preserves_candidate_until_next_preflight(self):
+        def validate(ref, label, expected):
+            if label == "stable":
+                raise TimeoutError("transport unavailable")
+        with self.assertRaises(TimeoutError):
+            self.publisher.run(self.candidate, validate, self.report, self.verified_refs)
+        self.assertEqual(self.report["rollback"], "DEFERRED_READBACK_UNAVAILABLE")
+        verified = self.publisher.recover_stable(lambda *args: None, self.report)
+        self.assertEqual(self.publisher.tree(verified["stable"]), self.publisher.tree(self.candidate))
+        self.assertEqual(verified["last-known-good"], self.old)
+
+    def test_persistent_alias_mismatch_cannot_revert_verified_immutable_content(self):
+        def validate(ref, label, expected):
+            if label == "stable":
+                raise release.PublishedArtifactMismatch("stale CDN bytes")
+        with self.assertRaises(release.AliasReadbackPending):
+            self.publisher.run(self.candidate, validate, self.report, self.verified_refs)
+        self.assertEqual(self.report["rollback"], "DEFERRED_ALIAS_READBACK")
+        self.assertEqual(self.report["stable_immutable_validation"], "PASS")
+        self.assertEqual(self.publisher.tree(self.publisher.remote_ref("stable")), self.publisher.tree(self.candidate))
+        self.assertEqual(self.publisher.remote_ref("last-known-good"), self.old)
+
+    def test_postpromotion_damage_confirmed_by_immutable_readback_restores_old_tree(self):
+        def validate(ref, label, expected):
+            if label in {"stable", "stable_immutable"}:
+                raise release.PublishedArtifactMismatch(f"wrong bytes for {ref}")
+        with self.assertRaises(release.PublishedArtifactMismatch):
+            self.publisher.run(self.candidate, validate, self.report, self.verified_refs)
+        self.assertEqual(self.report["rollback"], "RESTORED_STABLE")
+        self.assertEqual(self.report["rollback_remote_validation"], "PASS")
+        self.assertEqual(self.publisher.tree(self.publisher.remote_ref("stable")), self.publisher.tree(self.old))
+
+    def test_release_lease_rejects_a_concurrent_rewind_that_still_allows_fast_forward(self):
+        self.git("push", "origin", f"{self.candidate}:stable")
+        next_stable = self.unverified_revision(self.candidate)
+        self.git("push", "--force", "origin", f"{self.old}:stable")
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.publisher.advance_release_refs({"stable": (self.candidate, next_stable)})
         self.assertEqual(self.publisher.remote_ref("stable"), self.old)
 
     def unverified_revision(self, parent):
@@ -918,9 +994,9 @@ class ReleaseTests(unittest.TestCase):
         def stale_readback(ref, expected):
             nonlocal bad
             calls.append(ref)
-            if len(calls) == 1:
+            if len(calls) in (1, 2):
                 raise ValueError("stable is invalid")
-            if len(calls) == 3:
+            if len(calls) == 4:
                 bad = self.unverified_revision(self.publisher.remote_ref("stable"))
                 self.git("push", "origin", f"{bad}:stable")
         with self.assertRaisesRegex(RuntimeError, "Concurrent stable update"):
@@ -958,6 +1034,21 @@ class ReleaseTests(unittest.TestCase):
         target = self.base / "download"
         release.downloaded_rules(target, self.candidate, manifest, get=lambda url: next(results), pause=lambda seconds: None)
         self.assertEqual((target / "rules/manifest.json").read_bytes(), expected)
+
+    def test_deadline_preserves_last_verified_mismatch_or_transport_error(self):
+        clock = [0]
+        def pause(delay):
+            clock[0] += delay
+        def missing(url):
+            raise urllib.error.HTTPError(url, 404, "missing", {}, None)
+        def offline(url):
+            raise TimeoutError("offline")
+        for read, failure in ((lambda url: b"wrong bytes", release.PublishedArtifactMismatch),
+                              (missing, release.PublishedArtifactMismatch), (offline, TimeoutError)):
+            with self.subTest(read=read), patch.object(release.time, "monotonic", side_effect=lambda: clock[0]):
+                with self.assertRaises(failure):
+                    release.downloaded_rules(self.base / "download", self.candidate, {"bundles": {}},
+                                             get=read, pause=pause, max_wait=1)
 
     def test_download_paths_cannot_escape(self):
         manifest = {"bundles": {"bad": {"mihomo": {"path": "../outside", "sha256": "x"}}}}

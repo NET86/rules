@@ -23,7 +23,7 @@ MAX_INCLUDE_DEPTH = 32
 MAX_SOURCE_FILES = 512
 MAX_SOURCE_BYTES = 8 * 1024 * 1024
 MAX_SOURCE_RULES = 100_000
-MAX_VOICE_PREFIXES = 1024
+MAX_VOICE_PREFIXES = 4096
 PROJECT_URL = "https://github.com/NET86/rules"
 RAW_URL = "https://raw.githubusercontent.com/NET86/rules/stable"
 BUNDLE_DESCRIPTIONS = {
@@ -217,6 +217,34 @@ def load_explicit_source(data: Path, name: str):
             yield rule, attrs, name
 
 
+def selection_files(catalog, source):
+    groups = catalog.get("selection_source_groups", {})
+    if source not in groups:
+        return (source,)
+    if catalog.get("schema", 1) != 2:
+        raise ValueError("Selection source groups require typed rules in catalog schema 2")
+    files = groups[source]
+    if (not isinstance(files, list) or len(files) < 2 or
+            not all(isinstance(f, str) and re.fullmatch(r"[a-z0-9!_-]+", f) and f not in groups for f in files)
+            or len(files) != len(set(files))):
+        raise ValueError(f"Invalid explicit selection source group: {source}")
+    return files
+
+
+def selection_key(catalog, rule):
+    # Schema 1 remains readable for older checkouts. New selections pin the match type.
+    schema = catalog.get("schema", 1)
+    if schema not in (1, 2):
+        raise ValueError(f"Unsupported catalog schema: {schema}")
+    return rule.text if schema == 2 else rule.value
+
+
+def selection_authorized(catalog, vendor, origin, rule):
+    key = selection_key(catalog, rule)
+    return any(key in selectors and origin in selection_files(catalog, source)
+               for source, selectors in vendor.get("select", {}).items())
+
+
 def collect(catalog, patches, data: Path, review_mode=False, selection_issues=None,
             attribute_issues=None):
     """One entry per vendor/tier/rule; quarantine unreviewed upstream attributes."""
@@ -267,18 +295,24 @@ def collect(catalog, patches, data: Path, review_mode=False, selection_issues=No
                 add(vid, "core", rule, f"v2fly:data/{origin}")
         for source, selected in vendor.get("select", {}).items():
             available = {}
-            for row in load_explicit_source(data, source):
-                available.setdefault(row[0].value, []).append(row)
-            for value in selected:
-                if value not in available:
+            for filename in selection_files(catalog, source):
+                for row in load_explicit_source(data, filename):
+                    available.setdefault(selection_key(catalog, row[0]), []).append(row)
+            for selector in selected:
+                expected = Rule.from_text(selector) if catalog.get("schema", 1) == 2 else None
+                if expected and expected.kind not in {"DOMAIN", "DOMAIN-SUFFIX"}:
+                    raise ValueError(f"Mixed sources require explicit domain rules: {selector}")
+                if selector not in available:
+                    value = expected.value if expected else selector
                     if review_mode:
                         if selection_issues is not None:
                             selection_issues.append({"vendor": vid, "source": source, "value": value,
+                                                     **({"rule": expected.text} if expected else {}),
                                                      "reason": "selected-upstream-domain-disappeared-or-moved"})
                         continue
                     raise ValueError(f"Selected upstream domain disappeared or moved behind include: {vid} {value}")
-                for rule, attrs, origin in available[value]:
-                    if rule.text in dropped or not source_allowed(vid, rule, attrs, origin, source):
+                for rule, attrs, origin in available[selector]:
+                    if rule.text in dropped or not source_allowed(vid, rule, attrs, origin, origin):
                         continue
                     add(vid, "core", rule, f"v2fly:data/{origin} (selected explicit rule)")
     for patch in patches["add"]:
@@ -331,6 +365,8 @@ def validate_profiles(catalog):
 def voice_rules(payload):
     if not isinstance(payload, dict) or not isinstance(payload.get("prefixes"), list):
         raise ValueError("Unexpected OpenAI voice JSON schema")
+    if len(payload["prefixes"]) > 2 * MAX_VOICE_PREFIXES:
+        raise ValueError("Voice source row budget exceeded")
     result = set()
     for entry in payload["prefixes"]:
         if not isinstance(entry, dict):
@@ -486,6 +522,7 @@ def compile_outputs(root: Path, snapshot: Path | None = None, automation_state=N
     for issue in selection_issues:
         if not any(
             vendor == issue["vendor"] and tier == "core" and rule.matches(issue["value"])
+            and (not issue.get("rule", "").startswith("DOMAIN-SUFFIX,") or rule.kind == "DOMAIN-SUFFIX")
             for vendor, tier, rule in matcher_entries
         ):
             raise ValueError(

@@ -1,8 +1,8 @@
 name: 规则同步
-run-name: ${{ github.event_name == 'schedule' && 'GitHub daily fallback' || inputs.trigger_source == 'cloudflare' && 'Cloudflare scheduled sync' || 'Manual sync' }}
+run-name: ${{ github.event_name == 'schedule' && 'GitHub scheduled fallback' || inputs.trigger_source == 'cloudflare' && 'Cloudflare scheduled sync' || 'Manual sync' }}
 on:
   schedule:
-    - cron: '31 16 * * *'
+    - cron: '31 4,10,16,22 * * *'
   workflow_dispatch:
     inputs:
       trigger_source:

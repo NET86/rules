@@ -18,6 +18,16 @@ import merge_dependencies
 
 
 class BackupTests(unittest.TestCase):
+    def test_unavailable_history_cli_runs_the_backup(self):
+        import schedule_gate
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "output"
+            with patch.dict(os.environ, GITHUB_REPOSITORY="NET86/rules", GITHUB_OUTPUT=str(output),
+                            GITHUB_STEP_SUMMARY=str(output.with_name("summary"))), \
+                 patch.object(schedule_gate.subprocess, "check_output", side_effect=FileNotFoundError("gh")):
+                schedule_gate.main()
+            self.assertEqual(output.read_text().strip(), "run_sync=true")
+
     def test_only_recent_completed_cloudflare_success_skips(self):
         now = datetime(2026, 9, 21, 6, 49, tzinfo=timezone.utc)
         run = {"head_branch": "main", "event": "workflow_dispatch",
@@ -35,10 +45,24 @@ class BackupTests(unittest.TestCase):
         for age in [6, 7, -1]:
             run["created_at"] = (now - timedelta(hours=age)).isoformat()
             self.assertTrue(backup_needed({"workflow_runs": [run]}, now))
-        for age in [timedelta(hours=5, minutes=25), timedelta(hours=5, minutes=59, seconds=59)]:
-            run["created_at"] = (now - age).isoformat()
-            self.assertFalse(backup_needed({"workflow_runs": [run]}, now))
         self.assertTrue(backup_needed({"workflow_runs": []}, now))
+
+    def test_all_four_backup_slots_match_the_worker_and_reject_previous_cycle_results(self):
+        root = Path(__file__).resolve().parents[1]
+        worker = (root / "infra/scheduler/wrangler.jsonc").read_text(encoding="utf-8")
+        workflow = (root / ".github/workflows/sync.yml").read_text(encoding="utf-8")
+        self.assertIn('"1 4,10,16,22 * * *"', worker)
+        self.assertIn("cron: '31 4,10,16,22 * * *'", workflow)
+        for hour in (4, 10, 16, 22):
+            start = datetime(2026, 12, 10, hour, 1, tzinfo=timezone.utc)
+            for elapsed in (timedelta(minutes=30), timedelta(hours=5, minutes=59)):
+                now = start + elapsed
+                for created, needed in ((start, False), (start + timedelta(minutes=1), False),
+                                        (start - timedelta(seconds=1), True)):
+                    with self.subTest(start=start, now=now, created=created):
+                        row = {"head_branch": "main", "event": "workflow_dispatch", "display_title": "Cloudflare scheduled sync",
+                               "created_at": created.isoformat(), "status": "completed", "conclusion": "success"}
+                        self.assertEqual(backup_needed({"workflow_runs": [row]}, now), needed)
 
     def test_manual_success_cannot_hide_missing_or_failed_cloudflare_run(self):
         now = datetime(2026, 9, 21, 6, 49, tzinfo=timezone.utc)
