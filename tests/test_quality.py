@@ -57,12 +57,22 @@ class SemanticShapeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             shutil.copytree(rules.ROOT / "sources", root / "sources")
-            catalog = rules.read_json(root / "sources/catalog.json")
-            vendors = {v["id"]: v for v in catalog["vendors"]}
-            baidu, tencent = vendors["baidu-wenxin"], vendors["tencent-ai"]
-            baidu["select"], tencent["select"] = tencent["select"], baidu["select"]
-            (root / "sources/catalog.json").write_text(rules.json_text(catalog), encoding="utf-8")
-            rules.publish_files(root, rules.compile_outputs(root))
+            files = rules.compile_outputs(root)
+            manifest_path = "rules/manifest.json"
+            manifest = json.loads(files[manifest_path])
+            baidu = manifest["bundles"]["baidu-wenxin"]
+            tencent = manifest["bundles"]["tencent-ai"]
+
+            # Swap the vendor artifacts while preserving the aggregate and
+            # each artifact's integrity metadata.
+            for target in ("surge", "mihomo"):
+                left, right = baidu[target], tencent[target]
+                left_path, right_path = left["path"], right["path"]
+                files[left_path], files[right_path] = files[right_path], files[left_path]
+                for field in ("sha256", "count"):
+                    left[field], right[field] = right[field], left[field]
+            files[manifest_path] = rules.json_text(manifest)
+            rules.publish_files(root, files)
             with self.assertRaisesRegex(ValueError, "Semantic contract miss: vendor/(baidu-wenxin|tencent-ai)"):
                 verify_rules.verify(root)
 
