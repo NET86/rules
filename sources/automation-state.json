@@ -10,17 +10,77 @@
       ],
       "tier": "core",
       "vendor": "baidu-wenxin"
+    },
+    {
+      "observation_days": [],
+      "protected": false,
+      "rule": "DOMAIN,ai.google.dev",
+      "sources": [
+        "v2fly:data/google-deepmind (selected explicit rule)"
+      ],
+      "tier": "core",
+      "vendor": "google-ai"
+    },
+    {
+      "observation_days": [],
+      "protected": false,
+      "rule": "DOMAIN-SUFFIX,geller-pa.googleapis.com",
+      "sources": [
+        "v2fly:data/google-deepmind (selected explicit rule)"
+      ],
+      "tier": "core",
+      "vendor": "google-ai"
+    },
+    {
+      "observation_days": [],
+      "protected": true,
+      "rule": "DOMAIN-SUFFIX,generativelanguage.googleapis.com",
+      "sources": [
+        "v2fly:data/google-deepmind (selected explicit rule)"
+      ],
+      "tier": "core",
+      "vendor": "google-ai"
+    },
+    {
+      "observation_days": [],
+      "protected": true,
+      "rule": "DOMAIN-SUFFIX,labstailwind.pa.googleapis.com",
+      "sources": [
+        "v2fly:data/google-deepmind (selected explicit rule)"
+      ],
+      "tier": "core",
+      "vendor": "google-ai"
+    },
+    {
+      "observation_days": [],
+      "protected": false,
+      "rule": "DOMAIN-SUFFIX,proactivebackend-pa.googleapis.com",
+      "sources": [
+        "v2fly:data/google-deepmind (selected explicit rule)"
+      ],
+      "tier": "core",
+      "vendor": "google-ai"
+    },
+    {
+      "observation_days": [],
+      "protected": false,
+      "rule": "DOMAIN-SUFFIX,robinfrontend-pa.googleapis.com",
+      "sources": [
+        "v2fly:data/google-deepmind (selected explicit rule)"
+      ],
+      "tier": "core",
+      "vendor": "google-ai"
     }
   ],
   "schema": 1,
   "source_observations": {
     "openai_voice": {
-      "last_success_at": "2026-12-24T10:02:42+00:00",
+      "last_success_at": "2026-12-24T16:02:34+00:00",
       "sha256": "0c5fb7dc34f393b6f7347358248920dcd79f8b8d3ed710887992c09cc309717a"
     },
     "v2fly": {
-      "last_success_at": "2026-12-24T10:02:42+00:00",
-      "sha256": "3e592c0186d52a76a1038e095fc78f8a7f6885390a3a95122d273a3727b3e58c"
+      "last_success_at": "2026-12-24T16:02:34+00:00",
+      "sha256": "e4ad74ef04a02aef38ba62e89037d5a6604d7a51cc9dfed42b1672faa637ef36"
     }
   }
 }
