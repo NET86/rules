@@ -75,11 +75,11 @@
   "schema": 1,
   "source_observations": {
     "openai_voice": {
-      "last_success_at": "2026-12-24T22:02:25+00:00",
+      "last_success_at": "2026-12-25T04:02:28+00:00",
       "sha256": "0c5fb7dc34f393b6f7347358248920dcd79f8b8d3ed710887992c09cc309717a"
     },
     "v2fly": {
-      "last_success_at": "2026-12-24T22:02:25+00:00",
+      "last_success_at": "2026-12-25T04:02:28+00:00",
       "sha256": "e4ad74ef04a02aef38ba62e89037d5a6604d7a51cc9dfed42b1672faa637ef36"
     }
   }
